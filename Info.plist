@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSFaceIDUsageDescription</key>
+	<string>AiNanBan uses Face ID to unlock your personal assistant so only you can open it.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>AiNanBan lets you choose priority contacts from your address book. Your contacts stay on this device.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>AiNanBan reads today's appointments to brief you on your day. Your calendar stays on this device.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>AiNanBan reads what is due today to brief you on your day. Your reminders stay on this device.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

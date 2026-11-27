@@ -19,6 +19,11 @@ final class ChatStore {
         self.driver = driver
     }
 
+    /// Drops the conversation held in memory (on sign-out or account deletion).
+    func clear() {
+        messages.removeAll()
+    }
+
     func send(_ text: String) async {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, !isReplying else { return }

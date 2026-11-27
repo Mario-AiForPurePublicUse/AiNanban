@@ -2,19 +2,22 @@ import SwiftUI
 
 @main
 struct AiNanBanApp: App {
-    private let driver: LocallyAIDriver
-    @State private var chat: ChatStore
-
-    init() {
-        let driver = LocallyAIDriver()
-        self.driver = driver
-        _chat = State(initialValue: ChatStore(driver: driver))
-    }
+    @State private var services = AppServices()
 
     var body: some Scene {
         WindowGroup {
-            ChatView(chat: chat)
-                .onOpenURL { driver.handleCallback($0) }
+            AppRoot()
+                .environment(services)
+                .environment(services.auth)
+                .environment(services.profile)
+                .environment(services.assistant)
+                .environment(services.secretary)
+                .environment(services.memory)
+                .environment(services.connectors)
+                .environment(services.onboarding)
+                .environment(services.digest)
+                .tint(Theme.accent)
+                .onOpenURL { services.driver.handleCallback($0) }
         }
     }
 }

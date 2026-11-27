@@ -3,6 +3,7 @@ import SwiftUI
 struct ChatView: View {
     let chat: ChatStore
     @State private var draft = ""
+    @Environment(\.dismiss) private var dismiss
 
     private var canSend: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !chat.isReplying
@@ -25,9 +26,15 @@ struct ChatView: View {
                     withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
                 }
             }
+            .background(Theme.background)
             .safeAreaInset(edge: .bottom) { composer }
             .navigationTitle("AiNanBan")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 
@@ -80,7 +87,7 @@ private struct MessageRow: View {
     private var background: Color {
         switch message.role {
         case .user: .accentColor
-        case .assistant: Color(.secondarySystemBackground)
+        case .assistant: Theme.card
         case .error: Color.red.opacity(0.12)
         }
     }
