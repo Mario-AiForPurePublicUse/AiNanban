@@ -2,6 +2,11 @@
 
 All notable changes to AiNanBan, newest first. Versions follow [semantic versioning](https://semver.org): while the major version is 0, a minor bump adds or changes features and a patch bump fixes defects. The version is `MARKETING_VERSION` in the Xcode project; `CURRENT_PROJECT_VERSION` is the build number.
 
+## Unreleased
+
+### Changed
+- README rewritten to the usual app-repository layout: overview, features, honest project status, how it works, privacy and security, requirements, setup, structure, testing, documentation index, roadmap, versioning, support and acknowledgments, with four screenshots in `docs/images`.
+
 ## 0.2.0 (build 2), 2026-11-27
 
 On-device intelligence replaces the Locally AI hand-off, and the onboarding and security layers were extended around it.
