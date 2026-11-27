@@ -6,22 +6,27 @@ struct AuthFlow: View {
     private enum Route { case welcome, create, signIn }
 
     @State private var route = Route.welcome
+    @State private var direction = StepDirection.forward
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func go(_ next: Route, _ direction: StepDirection) {
+        animatedStepChange(prepare: { self.direction = direction }) { route = next }
+    }
 
     var body: some View {
         ZStack {
             switch route {
             case .welcome:
-                WelcomeView(onCreate: { route = .create }, onSignIn: { route = .signIn })
-                    .transition(.opacity)
+                WelcomeView(onCreate: { go(.create, .forward) }, onSignIn: { go(.signIn, .forward) })
+                    .transition(.step(direction, reduceMotion: reduceMotion))
             case .create:
-                CreateAccountView(onBack: { route = .welcome })
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                CreateAccountView(onBack: { go(.welcome, .backward) })
+                    .transition(.step(direction, reduceMotion: reduceMotion))
             case .signIn:
-                SignInView(onBack: { route = .welcome })
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                SignInView(onBack: { go(.welcome, .backward) })
+                    .transition(.step(direction, reduceMotion: reduceMotion))
             }
         }
-        .animation(.smooth(duration: 0.4), value: route)
     }
 }
 
@@ -144,6 +149,8 @@ struct CreateAccountView: View {
     private enum Field { case name, email, phone, password }
 
     @State private var page = Page.about
+    @State private var direction = StepDirection.forward
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var fullName = ""
     @State private var email = ""
     @State private var phone = ""
@@ -161,37 +168,47 @@ struct CreateAccountView: View {
         return nil
     }
 
+    private func show(_ next: Page, _ direction: StepDirection) {
+        animatedStepChange(prepare: { self.direction = direction }) { page = next }
+    }
+
     var body: some View {
         PinnedActionScreen {
-            VStack(alignment: .leading, spacing: 24) {
+            ZStack(alignment: .top) {
                 switch page {
-                case .about: aboutPage
-                case .secure: securePage
+                case .about:
+                    aboutPage.transition(.step(direction, reduceMotion: reduceMotion))
+                case .secure:
+                    securePage.transition(.step(direction, reduceMotion: reduceMotion))
                 }
             }
         } actions: {
-            switch page {
-            case .about:
-                Button("Continue") {
-                    if aboutIssue == nil {
-                        error = nil
-                        page = .secure
-                        focus = .password
-                    } else {
-                        showIssues = true
+            Group {
+                switch page {
+                case .about:
+                    Button("Continue") {
+                        if aboutIssue == nil {
+                            error = nil
+                            show(.secure, .forward)
+                            focus = .password
+                        } else {
+                            showIssues = true
+                        }
                     }
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                Button("Back", action: onBack).buttonStyle(QuietButtonStyle())
-            case .secure:
-                Button(isWorking ? "Creating account…" : "Create account") { create() }
                     .buttonStyle(PrimaryButtonStyle())
-                    .disabled(isWorking || password.count < AuthStore.minimumPasswordLength)
-                Button("Back") { page = .about }
-                    .buttonStyle(QuietButtonStyle())
-                    .disabled(isWorking)
+                    Button("Back", action: onBack).buttonStyle(QuietButtonStyle())
+                case .secure:
+                    Button(isWorking ? "Creating account…" : "Create account") { create() }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(isWorking || password.count < AuthStore.minimumPasswordLength)
+                    Button("Back") { show(.about, .backward) }
+                        .buttonStyle(QuietButtonStyle())
+                        .disabled(isWorking)
+                }
             }
+            .transition(.opacity)
         }
+        .animation(Motion.step, value: page)
     }
 
     private var aboutPage: some View {

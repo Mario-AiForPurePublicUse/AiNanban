@@ -3,8 +3,16 @@ import Observation
 import OSLog
 
 enum LocalStorage {
+    /// Everything about the signed-in customer. Erased on account deletion.
     static var directory: URL {
         URL.applicationSupportDirectory.appending(path: "AiNanBan", directoryHint: .isDirectory)
+    }
+
+    /// Things that belong to the device, not to a customer: the downloaded language model and
+    /// its install state. Kept when an account is deleted or another customer signs in, so the
+    /// 770 MB model is never downloaded twice.
+    static var deviceDirectory: URL {
+        URL.applicationSupportDirectory.appending(path: "AiNanBanDevice", directoryHint: .isDirectory)
     }
 
     /// Removes every file this app keeps on the device (used when the account is deleted).
@@ -28,15 +36,17 @@ final class PersistedValue<Value: Codable & Equatable> {
     private(set) var saveError: String?
 
     @ObservationIgnored private let url: URL
+    @ObservationIgnored private let directory: URL
     @ObservationIgnored private let fileName: String
     @ObservationIgnored private let defaultValue: Value
     @ObservationIgnored private var isErasing = false
     @ObservationIgnored private static var logger: Logger { Logger(subsystem: "com.ainanban.AiNanBan", category: "storage") }
 
-    init(fileName: String, defaultValue: Value) {
+    init(fileName: String, defaultValue: Value, directory: URL = LocalStorage.directory) {
         self.fileName = fileName
         self.defaultValue = defaultValue
-        url = LocalStorage.directory.appending(path: fileName)
+        self.directory = directory
+        url = directory.appending(path: fileName)
 
         var loaded = defaultValue
         var failure: String?
@@ -65,7 +75,7 @@ final class PersistedValue<Value: Codable & Equatable> {
     private func save() {
         guard !isErasing else { return }
         do {
-            try FileManager.default.createDirectory(at: LocalStorage.directory, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(value)
             try data.write(to: url, options: [.atomic, .completeFileProtection])
             saveError = nil

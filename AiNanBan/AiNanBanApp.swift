@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct AiNanBanApp: App {
     @State private var services = AppServices()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -16,8 +17,19 @@ struct AiNanBanApp: App {
                 .environment(services.connectors)
                 .environment(services.onboarding)
                 .environment(services.digest)
+                .environment(services.intelligence)
                 .tint(Theme.accent)
-                .onOpenURL { services.driver.handleCallback($0) }
+                // Frees the model's memory when iOS asks for it; it reloads on the next message.
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    services.intelligence.unloadFromMemory()
+                }
+                // Picks an agreed download back up after a restart or when the app returns.
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .active, services.auth.phase == .active { services.intelligence.resumeIfApproved() }
+                }
+                .onChange(of: services.auth.phase) { _, phase in
+                    if phase == .active { services.intelligence.resumeIfApproved() }
+                }
         }
     }
 }

@@ -68,6 +68,7 @@ struct SetupSectionSheet: View {
         case .aboutYou: AboutYouPanel()
         case .connectors: ConnectorsPanel()
         case .preferences: SecretaryPanel()
+        case .intelligence: IntelligencePanel()
         }
     }
 }

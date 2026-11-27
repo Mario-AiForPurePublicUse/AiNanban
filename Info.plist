@@ -10,16 +10,5 @@
 	<string>AiNanBan reads today's appointments to brief you on your day. Your calendar stays on this device.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>AiNanBan reads what is due today to brief you on your day. Your reminders stay on this device.</string>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLName</key>
-			<string>com.ainanban.AiNanBan.callback</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>ainanban</string>
-			</array>
-		</dict>
-	</array>
 </dict>
 </plist>

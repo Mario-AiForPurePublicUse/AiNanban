@@ -4,6 +4,16 @@ import SwiftUI
 /// signed out → welcome / sign in, locked → Face ID, active → onboarding until it is finished, then the app.
 struct AppRoot: View {
     @Environment(AppServices.self) private var services
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// When the app last went to the background, to decide whether to lock it again.
+    @State private var leftAt: Date?
+
+    /// Finishing setup opens Home with a gentle settle, as if the screen has just been prepared.
+    private var homeTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97))
+    }
 
     var body: some View {
         ZStack {
@@ -19,14 +29,32 @@ struct AppRoot: View {
             case .active:
                 if services.onboarding.isComplete {
                     MainTabView(chat: services.chat)
-                        .transition(.opacity)
+                        .transition(homeTransition)
                 } else {
                     OnboardingFlow()
                         .transition(.opacity)
                 }
             }
+
+            if scenePhase != .active, services.auth.phase != .signedOut {
+                PrivacyShield()
+                    .transition(.opacity)
+            }
         }
         .animation(.smooth(duration: 0.4), value: services.auth.phase)
-        .animation(.smooth(duration: 0.4), value: services.onboarding.isComplete)
+        .animation(.smooth(duration: 0.6), value: services.onboarding.isComplete)
+        .animation(.easeInOut(duration: 0.12), value: scenePhase == .active)
+        .sensoryFeedback(.success, trigger: services.onboarding.isComplete) { _, isComplete in isComplete }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background:
+                leftAt = .now
+            case .active:
+                if let leftAt { services.auth.lockIfAway(for: Date.now.timeIntervalSince(leftAt)) }
+                leftAt = nil
+            default:
+                break
+            }
+        }
     }
 }

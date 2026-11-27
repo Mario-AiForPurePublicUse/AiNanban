@@ -71,6 +71,11 @@ struct SettingsView: View {
                     } label: {
                         Label("Connectors", systemImage: "link")
                     }
+                    NavigationLink {
+                        SettingsScreen(title: "Local Intelligence") { LocalIntelligencePanel() }
+                    } label: {
+                        Label("Local Intelligence", systemImage: "cpu")
+                    }
                 }
                 .listRowBackground(Theme.card)
 
@@ -221,12 +226,13 @@ private struct AboutScreen: View {
         Capability(title: "Personalization", detail: "Assistant name, language, voice (with a spoken preview) and style."),
         Capability(title: "Personal memory", detail: "What you share is kept on this iPhone and can be reviewed, edited and deleted."),
         Capability(title: "Calendar, Reminders, Contacts", detail: "Connect them to see today's briefing and pick priority contacts."),
-        Capability(title: "Conversation", detail: "Tapping the assistant opens a text chat that reaches your local model through Locally AI."),
+        Capability(title: "On-device conversation", detail: "A text chat answered by a language model that runs inside this app, with no cloud. It installs from onboarding or Settings → Local Intelligence."),
     ]
 
     private let planned = [
         Capability(title: "Handling calls", detail: "iOS doesn't let apps answer or intercept calls, so this needs a different approach."),
         Capability(title: "Voice conversation", detail: "Speaking to the assistant isn't built. The chat is text."),
+        Capability(title: "Cloud account", detail: "Accounts live only on this iPhone today. Sign in with Apple, Google or Microsoft needs an account server that isn't built."),
         Capability(title: "Acting on your preferences", detail: "Secretary preferences are saved, but nothing applies them yet."),
         Capability(title: "Scheduling for you", detail: "Booking appointments on your behalf isn't built."),
         Capability(title: "Email and other services", detail: "Not built yet."),

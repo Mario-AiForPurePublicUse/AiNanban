@@ -206,19 +206,26 @@ struct ConversationalHeader: View {
     let title: String
     var subtitle: String?
     var orbMood: CompanionOrb.Mood = .calm
+    /// The orb, title and subtitle arrive one after another instead of all at once.
+    var animatesIn = false
+    /// Seconds to wait before the first item appears, so a leaving screen can clear first.
+    var animationDelay = 0.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             CompanionOrb(mood: orbMood, size: 56)
                 .frame(width: 70, height: 70, alignment: .leading)
+                .staggeredAppear(0, after: animationDelay, from: 0.7, enabled: animatesIn)
             Text(title)
                 .font(.system(.largeTitle, design: .serif, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
+                .staggeredAppear(1, after: animationDelay, enabled: animatesIn)
             if let subtitle {
                 Text(subtitle)
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .staggeredAppear(2, after: animationDelay, enabled: animatesIn)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

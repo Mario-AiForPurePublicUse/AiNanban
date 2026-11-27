@@ -3,7 +3,7 @@ import Observation
 
 /// The optional groups the owner can finish later from Home or Settings.
 enum SetupSection: String, CaseIterable, Identifiable {
-    case assistant, aboutYou, connectors, preferences
+    case assistant, aboutYou, connectors, preferences, intelligence
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum SetupSection: String, CaseIterable, Identifiable {
         case .aboutYou: "Tell me about you"
         case .connectors: "Connect your apps"
         case .preferences: "Secretary preferences"
+        case .intelligence: "Install on-device intelligence"
         }
     }
 
@@ -22,12 +23,13 @@ enum SetupSection: String, CaseIterable, Identifiable {
         case .aboutYou: "person.text.rectangle"
         case .connectors: "link"
         case .preferences: "slider.horizontal.3"
+        case .intelligence: "cpu"
         }
     }
 }
 
 enum OnboardingStep: Int, Codable, CaseIterable {
-    case assistant, aboutYou, connectors, timing, boundaries, finish
+    case assistant, aboutYou, connectors, timing, boundaries, intelligence, finish
 
     var section: SetupSection? {
         switch self {
@@ -35,6 +37,7 @@ enum OnboardingStep: Int, Codable, CaseIterable {
         case .aboutYou: .aboutYou
         case .connectors: .connectors
         case .timing, .boundaries: .preferences
+        case .intelligence: .intelligence
         case .finish: nil
         }
     }

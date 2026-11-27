@@ -6,8 +6,26 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A1B2C3D4E5F6A7B8C9D0E206 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F6A7B8C9D0E203 /* MLXLLM */; };
+		A1B2C3D4E5F6A7B8C9D0E207 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F6A7B8C9D0E204 /* MLXLMCommon */; };
+		A1B2C3D4E5F6A7B8C9D0E208 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F6A7B8C9D0E205 /* Tokenizers */; };
+		A1B2C3D4E5F6A7B8C9D0E20B /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F6A7B8C9D0E20A /* MLX */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A1B2C3D4E5F6A7B8C9D0E30C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1B2C3D4E5F6A7B8C9D0E101 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1B2C3D4E5F6A7B8C9D0E106;
+			remoteInfo = AiNanBan;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		A1B2C3D4E5F6A7B8C9D0E102 /* AiNanBan.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AiNanBan.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F6A7B8C9D0E302 /* AiNanBanTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AiNanBanTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -16,10 +34,26 @@
 			path = AiNanBan;
 			sourceTree = "<group>";
 		};
+		A1B2C3D4E5F6A7B8C9D0E303 /* AiNanBanTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AiNanBanTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		A1B2C3D4E5F6A7B8C9D0E108 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B2C3D4E5F6A7B8C9D0E206 /* MLXLLM in Frameworks */,
+				A1B2C3D4E5F6A7B8C9D0E207 /* MLXLMCommon in Frameworks */,
+				A1B2C3D4E5F6A7B8C9D0E208 /* Tokenizers in Frameworks */,
+				A1B2C3D4E5F6A7B8C9D0E20B /* MLX in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F6A7B8C9D0E308 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +67,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D4E5F6A7B8C9D0E103 /* AiNanBan */,
+				A1B2C3D4E5F6A7B8C9D0E303 /* AiNanBanTests */,
 				A1B2C3D4E5F6A7B8C9D0E105 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +76,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D4E5F6A7B8C9D0E102 /* AiNanBan.app */,
+				A1B2C3D4E5F6A7B8C9D0E302 /* AiNanBanTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -65,10 +101,37 @@
 			);
 			name = AiNanBan;
 			packageProductDependencies = (
+				A1B2C3D4E5F6A7B8C9D0E203 /* MLXLLM */,
+				A1B2C3D4E5F6A7B8C9D0E204 /* MLXLMCommon */,
+				A1B2C3D4E5F6A7B8C9D0E205 /* Tokenizers */,
+				A1B2C3D4E5F6A7B8C9D0E20A /* MLX */,
 			);
 			productName = AiNanBan;
 			productReference = A1B2C3D4E5F6A7B8C9D0E102 /* AiNanBan.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A1B2C3D4E5F6A7B8C9D0E306 /* AiNanBanTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4E5F6A7B8C9D0E30B /* Build configuration list for PBXNativeTarget "AiNanBanTests" */;
+			buildPhases = (
+				A1B2C3D4E5F6A7B8C9D0E307 /* Sources */,
+				A1B2C3D4E5F6A7B8C9D0E308 /* Frameworks */,
+				A1B2C3D4E5F6A7B8C9D0E309 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1B2C3D4E5F6A7B8C9D0E30A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A1B2C3D4E5F6A7B8C9D0E303 /* AiNanBanTests */,
+			);
+			name = AiNanBanTests;
+			packageProductDependencies = (
+			);
+			productName = AiNanBanTests;
+			productReference = A1B2C3D4E5F6A7B8C9D0E302 /* AiNanBanTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -83,6 +146,10 @@
 					A1B2C3D4E5F6A7B8C9D0E106 = {
 						CreatedOnToolsVersion = 27.2;
 					};
+					A1B2C3D4E5F6A7B8C9D0E306 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = A1B2C3D4E5F6A7B8C9D0E106;
+					};
 				};
 			};
 			buildConfigurationList = A1B2C3D4E5F6A7B8C9D0E10A /* Build configuration list for PBXProject "AiNanBan" */;
@@ -94,18 +161,31 @@
 			);
 			mainGroup = A1B2C3D4E5F6A7B8C9D0E104;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A1B2C3D4E5F6A7B8C9D0E201 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
+				A1B2C3D4E5F6A7B8C9D0E202 /* XCRemoteSwiftPackageReference "swift-transformers" */,
+				A1B2C3D4E5F6A7B8C9D0E209 /* XCRemoteSwiftPackageReference "mlx-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1B2C3D4E5F6A7B8C9D0E105 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				A1B2C3D4E5F6A7B8C9D0E106 /* AiNanBan */,
+				A1B2C3D4E5F6A7B8C9D0E306 /* AiNanBanTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		A1B2C3D4E5F6A7B8C9D0E109 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F6A7B8C9D0E309 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,7 +202,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F6A7B8C9D0E307 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1B2C3D4E5F6A7B8C9D0E30A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D4E5F6A7B8C9D0E106 /* AiNanBan */;
+			targetProxy = A1B2C3D4E5F6A7B8C9D0E30C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A1B2C3D4E5F6A7B8C9D0E10C /* Debug */ = {
@@ -166,8 +261,9 @@
 		A1B2C3D4E5F6A7B8C9D0E10E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -178,7 +274,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ainanban.AiNanBan;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -190,8 +286,9 @@
 		A1B2C3D4E5F6A7B8C9D0E10F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -202,12 +299,46 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ainanban.AiNanBan;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A1B2C3D4E5F6A7B8C9D0E30D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ainanban.AiNanBanTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AiNanBan.app/AiNanBan";
+			};
+			name = Debug;
+		};
+		A1B2C3D4E5F6A7B8C9D0E30E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ainanban.AiNanBanTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AiNanBan.app/AiNanBan";
 			};
 			name = Release;
 		};
@@ -232,7 +363,66 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A1B2C3D4E5F6A7B8C9D0E30B /* Build configuration list for PBXNativeTarget "AiNanBanTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4E5F6A7B8C9D0E30D /* Debug */,
+				A1B2C3D4E5F6A7B8C9D0E30E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A1B2C3D4E5F6A7B8C9D0E201 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ml-explore/mlx-swift-lm";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 3.33.0;
+			};
+		};
+		A1B2C3D4E5F6A7B8C9D0E202 /* XCRemoteSwiftPackageReference "swift-transformers" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/huggingface/swift-transformers";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.4.0;
+			};
+		};
+		A1B2C3D4E5F6A7B8C9D0E209 /* XCRemoteSwiftPackageReference "mlx-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ml-explore/mlx-swift";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.33.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1B2C3D4E5F6A7B8C9D0E203 /* MLXLLM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1B2C3D4E5F6A7B8C9D0E201 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLLM;
+		};
+		A1B2C3D4E5F6A7B8C9D0E204 /* MLXLMCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1B2C3D4E5F6A7B8C9D0E201 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLMCommon;
+		};
+		A1B2C3D4E5F6A7B8C9D0E205 /* Tokenizers */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1B2C3D4E5F6A7B8C9D0E202 /* XCRemoteSwiftPackageReference "swift-transformers" */;
+			productName = Tokenizers;
+		};
+		A1B2C3D4E5F6A7B8C9D0E20A /* MLX */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1B2C3D4E5F6A7B8C9D0E209 /* XCRemoteSwiftPackageReference "mlx-swift" */;
+			productName = MLX;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A1B2C3D4E5F6A7B8C9D0E101 /* Project object */;
 }

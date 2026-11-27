@@ -10,6 +10,8 @@ enum AuthError: LocalizedError {
     case wrongCredentials
     case wrongPassword
     case notLocked
+    /// Too many wrong passwords in a row; password entry is paused.
+    case tooManyAttempts(retryAfter: TimeInterval)
 
     var errorDescription: String? {
         switch self {
@@ -20,6 +22,8 @@ enum AuthError: LocalizedError {
         case .wrongCredentials: "That email or password isn't right."
         case .wrongPassword: "That password isn't right."
         case .notLocked: "The app is not locked."
+        case let .tooManyAttempts(retryAfter):
+            "Too many wrong passwords. Try again in \(Duration.seconds(retryAfter.rounded(.up)).formatted(.units(allowed: [.minutes, .seconds], width: .wide, maximumUnitCount: 1)))."
         }
     }
 }
@@ -38,6 +42,8 @@ final class AuthStore {
     }
 
     static let minimumPasswordLength = 8
+    /// With Face ID on, the app locks again after being away from the screen this long.
+    nonisolated static let relockAfterAway: TimeInterval = 60
     private static let sessionLifetime: TimeInterval = 30 * 24 * 60 * 60
 
     private(set) var phase: Phase = .signedOut
@@ -65,6 +71,7 @@ final class AuthStore {
         static let account = "account"
         static let session = "session"
         static let faceID = "faceID"
+        static let attempts = "attempts"
     }
 
     init(keychain: KeychainStore = KeychainStore()) {
@@ -118,6 +125,7 @@ final class AuthStore {
         try keychain.delete(Key.session)
         try keychain.delete(Key.account)
         try keychain.delete(Key.faceID)
+        try keychain.delete(Key.attempts)
         accountEmail = nil
         isFaceIDEnabled = false
         phase = .signedOut
@@ -129,6 +137,19 @@ final class AuthStore {
         guard phase == .locked else { throw AuthError.notLocked }
         try await gate.authenticate(reason: "Unlock AiNanBan")
         phase = .active
+    }
+
+    /// Whether the app should lock again after being away for `seconds`. Time spent in the
+    /// "inactive" state (a Face ID prompt, Notification Center) is not time away.
+    nonisolated static func shouldRelock(faceIDEnabled: Bool, isActive: Bool, awayFor seconds: TimeInterval) -> Bool {
+        faceIDEnabled && isActive && seconds >= relockAfterAway
+    }
+
+    /// Locks the app if Face ID is on and the owner was away long enough.
+    func lockIfAway(for seconds: TimeInterval) {
+        if Self.shouldRelock(faceIDEnabled: isFaceIDEnabled, isActive: phase == .active, awayFor: seconds) {
+            phase = .locked
+        }
     }
 
     func setFaceID(enabled: Bool) async throws {
@@ -158,11 +179,18 @@ final class AuthStore {
 
     private func verify(email: String, password: String) async throws {
         guard let record: AccountRecord = try load(Key.account) else { throw AuthError.noAccountOnDevice }
+
+        var limiter: AttemptLimiter = try load(Key.attempts) ?? AttemptLimiter()
+        if let wait = limiter.retryAfter() { throw AuthError.tooManyAttempts(retryAfter: wait) }
+
         let hash = try await PasswordHasher.hash(password: password, salt: record.salt, iterations: record.iterations)
         let emailMatches = record.email == Self.normalized(email)
         guard PasswordHasher.constantTimeEqual(hash, record.hash), emailMatches else {
+            limiter.recordFailure()
+            try save(limiter, for: Key.attempts)
             throw AuthError.wrongCredentials
         }
+        if limiter.failures > 0 { try keychain.delete(Key.attempts) }
     }
 
     private func startSession() throws {

@@ -12,13 +12,12 @@ final class AppServices {
     let connectors = ConnectorStore()
     let onboarding = OnboardingStore()
     let digest = DigestStore()
-    let driver: LocallyAIDriver
+    /// The on-device language model. Belongs to the device, not to the signed-in customer.
+    let intelligence = IntelligenceStore()
     let chat: ChatStore
 
     init() {
-        let driver = LocallyAIDriver()
-        self.driver = driver
-        chat = ChatStore(driver: driver)
+        chat = ChatStore(intelligence: intelligence, assistant: assistant, profile: profile, memory: memory)
     }
 
     /// Ends the session. Everything the owner entered stays on the device for the next sign-in.
@@ -28,6 +27,8 @@ final class AppServices {
     }
 
     /// Deletes the account, its credentials and every piece of personal data on this device.
+    /// The downloaded language model is device data, not personal data, and is kept so the next
+    /// account does not download it again. Settings → Local Intelligence can remove it.
     func eraseEverything() throws {
         try auth.deleteAccount()
         try profile.erase()
