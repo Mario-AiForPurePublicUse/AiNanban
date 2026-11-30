@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-iOS%2018%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
-![Version](https://img.shields.io/badge/version-0.2.0-informational)
+![Version](https://img.shields.io/badge/version-0.4.0-informational)
 ![Status](https://img.shields.io/badge/status-pre--release-yellow)
 
 <img src="docs/images/welcome.png" alt="Welcome screen" width="190"> <img src="docs/images/onboarding.png" alt="Onboarding: Let's make me yours" width="190"> <img src="docs/images/local-model.png" alt="Installing the on-device model" width="190"> <img src="docs/images/home.png" alt="Home screen" width="190">
@@ -14,7 +14,7 @@
 </div>
 
 > [!NOTE]
-> AiNanBan is **pre-release (0.2.0)**. The on-device model code is written and unit-tested, but real inference has not yet been run on a phone. See [Project status](#project-status) for exactly what works.
+> AiNanBan is **pre-release (0.4.0)**. The on-device model code is written, compiles for iOS and is unit-tested, but real inference has not yet been run on a phone. See [Project status](#project-status) for exactly what works.
 
 ## Contents
 
@@ -47,11 +47,13 @@ It is built for people who want an assistant that handles their time and communi
 
 - **Personal setup.** A conversational, resumable onboarding: name your assistant, choose its language, voice and style, tell it about yourself, and decide when it may step in, interrupt you, and share what.
 - **Local memory.** What the assistant knows about you is stored on the phone, organised by category, and can be reviewed, edited and deleted at any time. Only the notes relevant to a message are used when it answers.
-- **Daily briefing.** Today's real appointments and reminders on Home, from Apple Calendar and Reminders (read only).
+- **Daily briefing.** Today's real appointments and reminders on Home, from Apple Calendar and Reminders (read only), with an optional daily reminder notification.
+- **Settings that work.** My profile (photo, names, work, language, time zone, working hours), security (Face ID, when the app locks, content hidden in the app switcher, change password), privacy and data (export a copy, clear memory, delete the account), notifications, help and support (prepares an email with a reference number), legal and licences, and Secretary preferences with Restricted, Balanced and Proactive modes.
 - **Apple connections.** Contacts, Calendar and Reminders, each with its own iOS permission prompt and a Disconnect control.
 - **On-device model installer.** The app checks your phone, tells you the download size before it starts, waits for Wi-Fi, resumes if interrupted, and verifies every file before use. Repair, reinstall and remove tools live in Settings → Local Intelligence.
 - **Chat with streaming and Stop.** Once the model is installed, answers appear as they are written, can be stopped at any moment, and keep their context.
-- **Account protection.** Salted password hashing, Face ID, attempt limiting, automatic re-lock, and a privacy shield in the app switcher.
+- **Account protection.** Salted password hashing, Face ID, attempt limiting, a re-lock delay you choose, a privacy shield in the app switcher, and saved data that is never overwritten if it cannot be read.
+- **About and version history.** Settings → About AiNanBan shows the installed version and build, the state of the on-device model, and every release, newest first and available offline. After an update a What's New sheet shows what changed, once.
 - **A calm interface.** A warm, minimal design with an animated companion orb, light and dark appearance, Dynamic Type, and Reduce Motion support.
 
 **Planned** (see the [roadmap](#roadmap)): voice conversation, a permission engine and Activity Center, scheduling and email, Google and Microsoft connectors, commitment tracking, telephone screening, and cloud-backed accounts with Sign in with Apple, Google and Microsoft.
@@ -62,13 +64,16 @@ It is built for people who want an assistant that handles their time and communi
 | --- | --- |
 | Accounts, Face ID, onboarding, Home, Settings, memory | Working |
 | Contacts, Calendar, Reminders (read only) and the daily briefing | Working |
+| Settings: profile, security, privacy and data, notifications, help and support, legal and licences | Working. Secretary authority modes are saved but not applied yet |
 | Model install flow: device check, Wi-Fi gate, resumable verified download, repair | Working in unit tests and the simulator; real download not yet run |
-| On-device inference with MLX | Written and covered by tests with a fake engine. **Not yet run on a device** |
-| Voice conversation, permission engine, Activity Center, connectors beyond Apple, cloud accounts, telephony, support | Not built |
+| On-device inference with MLX | Written, compiles for iOS (Metal Toolchain installed) and covered by tests with a fake engine. **Not yet run on a device** |
+| About AiNanBan, release history and What's New | Working in the simulator and unit tests |
+| Telephone secretary: architecture, decision records, call state machine, draft API contract, simulated provider | Designed and tested against **simulated** events only. No provider account, number, server or live call exists |
+| Voice conversation, permission engine, Activity Center, connectors beyond Apple (listed as unavailable), cloud accounts, telephony, a support server | Not built |
 
-Calls cannot be answered or screened by a third-party iOS app. Telephone screening, when built, will work through call forwarding to a provider-hosted number and needs explicit approval before any number is bought or forwarding is turned on.
+Calls cannot be answered or screened by a third-party iOS app. Telephone screening, when built, will work through call forwarding to a provider-hosted number. Nothing is bought, subscribed, forwarded or called without explicit approval; the exact requirements for the first real call are in [docs/phase-b-requirements.md](docs/phase-b-requirements.md).
 
-The in-app list is under Settings → What works today. A full breakdown is in [docs/roadmap.md](docs/roadmap.md).
+The in-app list is under Settings → About AiNanBan → What works today. A full breakdown is in [docs/roadmap.md](docs/roadmap.md).
 
 ## How it works
 
@@ -94,7 +99,7 @@ The in-app list is under Settings → What works today. A full breakdown is in [
 
 - Personal data stays on the device. There is no AiNanBan server today.
 - The model is downloaded from a pinned commit over HTTPS and every file is checked against a SHA-256 fingerprint built into the app before it is used.
-- Passwords are stored only as salted PBKDF2 hashes in the Keychain. Five wrong attempts lock sign-in for 30 seconds, doubling up to 15 minutes. With Face ID on, the app locks again after 60 seconds away, and a privacy shield hides your content in the app switcher.
+- Passwords are stored only as salted PBKDF2 hashes in the Keychain. Five wrong attempts lock sign-in for 30 seconds, doubling up to 15 minutes. With Face ID on, the app locks again after a delay you choose (60 seconds by default), and a privacy shield hides your content in the app switcher.
 - Nothing you say to the assistant is sent to the cloud for thinking, and there is no silent cloud fallback.
 - Prompts and replies are never written to logs. There are no API keys or secrets in the source.
 
@@ -156,11 +161,17 @@ AiNanBan/
 │   ├── Connectors/      Contacts, Calendar, Reminders and the daily briefing
 │   ├── Intelligence/    Model catalog, installer, MLX engine, retrieval, prompts, tool validation
 │   ├── Model/           ChatStore: streaming conversation with stop
-│   ├── Home/ Settings/ Theme/                                 Screens, shared UI, motion
-│   └── Assets.xcassets  App icon (temporary)
-├── AiNanBanTests/       Unit tests
-├── docs/                Detailed documentation and screenshots
-├── CHANGELOG.md
+│   ├── Support/         Help and support: request, reference number, mail hand-off
+│   ├── Home/ Settings/ Theme/                                 Screens, settings screens, shared UI, motion
+│   ├── Assets.xcassets  App icon (temporary)
+│   ├── About/           About screen, release history, What's New, "What works today"
+│   └── Resources/       Licence texts and the generated ReleaseHistory.json
+├── AiNanBanTests/       Swift unit tests (152)
+├── release/             releases.json: the only hand-edited release record
+├── scripts/             release.py (validate and generate), its tests, the pre-commit hook
+├── telephony/           Call state machine spec, reference logic and simulator (Python), env template
+├── docs/                Documentation, decision records (adr/), API contract (api/), screenshots
+├── CHANGELOG.md         Generated from release/releases.json
 └── README.md
 ```
 
@@ -175,9 +186,17 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-They cover the model catalog and device selection, resumable downloads and retries, hash verification, HTTPS-only redirects, the install state machine and restart recovery, streaming chat and stopping mid-answer, memory retrieval, prompt shaping, tool-request validation, password attempt limiting and re-lock rules.
+They cover the model catalog and device selection, resumable downloads and retries, hash verification, HTTPS-only redirects, the install state machine and restart recovery, streaming chat and stopping mid-answer, memory retrieval, prompt shaping, tool-request validation, password attempt limiting, changing the password and the re-lock rules, a stuck speech service not freezing the screen, unreadable saved files being set aside, data export contents, the daily reminder scheduling, support requests, the profile picture, bundled licence texts and the connector catalogue.
 
-Not covered by automated tests: real model inference, latency and battery on a device, and the sign-in screens. Manual simulator checks are listed in [docs/onboarding.md](docs/onboarding.md).
+The release tooling and the telephone reference logic are tested with Python's standard library (no installs):
+
+```bash
+python3 scripts/release.py check
+python3 -m unittest discover -s scripts
+python3 -m unittest discover -s telephony/gateway
+```
+
+Not covered by automated tests: real model inference, latency and battery on a device, the sign-in screens, and anything involving a real telephone provider. Manual simulator checks are listed in [docs/onboarding.md](docs/onboarding.md) and the full picture, including what is unverified, in [docs/testing.md](docs/testing.md).
 
 ## Documentation
 
@@ -187,7 +206,15 @@ Not covered by automated tests: real model inference, latency and battery on a d
 | [docs/onboarding.md](docs/onboarding.md) | Setup flow, accounts, where data lives, simulator testing |
 | [docs/local-intelligence.md](docs/local-intelligence.md) | The model, installation, inference, licence notes, device test plan |
 | [docs/security.md](docs/security.md) | Security controls by stage, tests, and what is not covered |
-| [docs/roadmap.md](docs/roadmap.md) | Status by phase, blockers, and decisions still open |
+| [docs/roadmap.md](docs/roadmap.md) | Status by phase, the telephone milestones, and decisions still open |
+| [docs/audit.md](docs/audit.md) | Production-readiness audit and the per-finding status register |
+| [docs/architecture.md](docs/architecture.md) | System architecture, module responsibilities, data flows, permission boundaries, storage |
+| [docs/adr/](docs/adr/README.md) | Architecture decision records |
+| [docs/api/](docs/api/README.md) | Draft backend API contract (OpenAPI), WebSocket formats, errors, idempotency, compatibility |
+| [docs/telephony.md](docs/telephony.md) | The telephone secretary design, call state machine, failure handling, cost model |
+| [docs/phase-b-requirements.md](docs/phase-b-requirements.md) | What the first real telephone test needs, and the decisions it waits for |
+| [docs/testing.md](docs/testing.md) | How to run every test, the device test matrix, and what is unverified |
+| [docs/release-management.md](docs/release-management.md) | Versioning policy and how every version string is kept in step |
 
 ## Roadmap
 
@@ -195,7 +222,7 @@ Near term, in order: run and measure real inference on a physical iPhone; build 
 
 ## Versioning
 
-AiNanBan follows [Semantic Versioning](https://semver.org). While the major version is 0, a minor release adds or changes features and a patch release fixes defects. The version is `MARKETING_VERSION` in the Xcode project, and every release has an entry in [CHANGELOG.md](CHANGELOG.md) and a Git tag (`v0.2.0`).
+AiNanBan follows [Semantic Versioning](https://semver.org). While the major version is 0, a minor release adds or changes features and a patch release fixes defects. The version is `MARKETING_VERSION` in the Xcode project, and every release has an entry in [CHANGELOG.md](CHANGELOG.md) and a Git tag (`v0.2.0`). All of them are generated from one source, `release/releases.json`, and checked by `scripts/release.py`: see [docs/release-management.md](docs/release-management.md).
 
 ## Contributing
 
@@ -207,10 +234,10 @@ Proprietary. All rights reserved. No licence is granted to use, copy, modify or 
 
 ## Support
 
-Questions, bug reports and security reports: [support@aiforpurepublicuse.ai](mailto:support@aiforpurepublicuse.ai). Please include the app version (Settings → What works today) and what you were doing. Do not send personal information you would not want read.
+Questions, bug reports and security reports: [support@aiforpurepublicuse.ai](mailto:support@aiforpurepublicuse.ai). Please include the app version (Settings → About AiNanBan) and what you were doing. Do not send personal information you would not want read.
 
 ## Acknowledgments
 
 - [MLX Swift](https://github.com/ml-explore/mlx-swift) and [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) by Apple's ML Explore team, MIT licensed.
 - [swift-transformers](https://github.com/huggingface/swift-transformers) by Hugging Face, Apache 2.0 licensed.
-- [Gemma 3](https://ai.google.dev/gemma) by Google, used under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms) and [Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy), in the MLX conversion published by [mlx-community](https://huggingface.co/mlx-community/gemma-3-1b-it-qat-4bit).
+- [Gemma 3](https://ai.google.dev/gemma) by Google, used under the [Gemma Terms of Use](https://gemma.ai/resources/terms/) and [Prohibited Use Policy](https://gemma.ai/resources/prohibited-use/), in the MLX conversion published by [mlx-community](https://huggingface.co/mlx-community/gemma-3-1b-it-qat-4bit).

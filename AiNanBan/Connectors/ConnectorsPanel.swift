@@ -3,13 +3,24 @@ import SwiftUI
 /// Every connector with its status, purpose, required permission and Connect/Disconnect.
 /// Connecting is always optional.
 struct ConnectorsPanel: View {
+    /// Onboarding shows only what can be connected today; Settings also lists what is coming.
+    var showsUnavailable = true
+
     @Environment(ConnectorStore.self) private var connectors
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            ForEach(connectors.catalog) { info in
-                ConnectorCard(info: info)
+            ForEach(ConnectorProvider.allCases) { provider in
+                let infos = connectors.catalog.filter {
+                    $0.provider == provider && (showsUnavailable || $0.availability == .supported)
+                }
+                if !infos.isEmpty {
+                    if showsUnavailable { Eyebrow(provider.title).padding(.horizontal, 4) }
+                    ForEach(infos) { info in
+                        ConnectorCard(info: info)
+                    }
+                }
             }
             Text("Nothing here is required. I only see what you allow, it stays on this iPhone, and you can disconnect at any time.")
                 .font(.footnote)
@@ -26,6 +37,7 @@ private struct ConnectorCard: View {
     let info: ConnectorInfo
 
     @Environment(ConnectorStore.self) private var connectors
+    @Environment(DigestStore.self) private var digest
     @Environment(\.openURL) private var openURL
 
     @State private var isWorking = false
@@ -59,6 +71,9 @@ private struct ConnectorCard: View {
                 if let usedToday = info.usedToday {
                     Label("Used today: \(usedToday)", systemImage: "checkmark.seal")
                 }
+                if status == .connected, let updated = lastUpdate {
+                    Label("Last updated \(updated.formatted(date: .omitted, time: .shortened))", systemImage: "arrow.triangle.2.circlepath")
+                }
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
@@ -72,6 +87,11 @@ private struct ConnectorCard: View {
             actions(for: status)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// Calendar and Reminders feed the briefing; Contacts are read only when picking someone.
+    private var lastUpdate: Date? {
+        info.id == .calendar || info.id == .reminders ? digest.lastRefresh : nil
     }
 
     @ViewBuilder

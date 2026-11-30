@@ -1,0 +1,130 @@
+{
+  "specVersion": "0.1.0",
+  "title": "AiNanBan call state machine",
+  "status": "draft: nothing in this file has been exercised against a live telephone provider",
+  "principles": [
+    "Only provider events can establish that a call was answered, that a caller was bridged to the owner, or that a call completed. Internal decisions and timers can only request, wait, or give up.",
+    "An event that arrives late, twice, or out of order must never raise an error or repeat an effect. It either maps to a transition, is ignored because it is already implied, or is recorded as an anomaly with the state unchanged.",
+    "Terminal states absorb every later event. They are recorded, not applied.",
+    "A failed transfer returns the caller to the secretary or the fallback route. It is never reported as a completed transfer."
+  ],
+  "context": {
+    "transfer": {
+      "values": ["none", "requested", "ringing", "bridged", "completed", "interrupted", "failed", "abandoned"],
+      "initial": "none",
+      "meaning": "The outcome of the transfer to the owner, as far as the provider has confirmed it. 'completed' and 'bridged' require provider confirmation of the answer."
+    },
+    "transferAttempts": { "initial": 0, "meaning": "How many transfers have been requested during this call." },
+    "handoffConfirmed": { "initial": false, "meaning": "The provider confirmed the conversation session ended with hand-off data, so the caller can be routed to the owner's device." }
+  },
+  "defaults": {
+    "note": "Design values for the first prototype. None has been measured.",
+    "maxTransferAttempts": 2,
+    "relaySetupSeconds": 10,
+    "transferWatchdogSeconds": 45,
+    "maxConversationSeconds": 600
+  },
+  "states": {
+    "received": { "terminal": false, "meaning": "A provider notification for an incoming call was accepted and routed to a customer. The call has not been confirmed answered." },
+    "connected": { "terminal": false, "meaning": "The provider confirmed the call is connected. The real-time conversation session has not started yet." },
+    "conversing": { "terminal": false, "meaning": "The conversation session started and the AI secretary is talking to the caller." },
+    "transferPending": { "terminal": false, "meaning": "The secretary asked to hand the caller to the owner. The conversation session is ending and the owner's device has not been reached yet." },
+    "transferRinging": { "terminal": false, "meaning": "The provider confirmed that the owner's device is being rung." },
+    "bridged": { "terminal": false, "meaning": "The provider confirmed the owner answered and is connected to the caller." },
+    "transferFailed": { "terminal": false, "meaning": "The transfer ended without the owner answering (busy, no answer, declined, failed or timed out). The caller is being returned to the secretary." },
+    "ending": { "terminal": false, "meaning": "The conversation or the bridge ended. The call is not complete until the provider confirms it." },
+    "fallback": { "terminal": false, "meaning": "The call is on the provider-level fallback route (voicemail, verified fallback destination or message service), independent of the secretary." },
+    "completed": { "terminal": true, "meaning": "The provider confirmed the call ended after it was answered." },
+    "missed": { "terminal": true, "meaning": "The caller hung up before the call was answered." },
+    "failed": { "terminal": true, "meaning": "The provider reported the call failed." },
+    "rejected": { "terminal": true, "meaning": "Policy refused the call before it was answered (unknown number, suspended account, blocked caller)." }
+  },
+  "events": {
+    "provider.callAnswered": { "source": "provider", "meaning": "Provider status: the call is in progress." },
+    "provider.relaySetup": { "source": "provider", "meaning": "The conversation session opened its connection to the gateway (the setup message)." },
+    "provider.relayEnded": { "source": "provider", "outcomes": ["handoff", "completed", "failed"], "meaning": "The conversation session ended and the provider requested the next instructions. 'handoff' means the gateway ended it asking for a transfer." },
+    "provider.transferRinging": { "source": "provider", "meaning": "The leg to the owner's device is ringing." },
+    "provider.transferAnswered": { "source": "provider", "meaning": "The owner's device answered and the provider bridged it to the caller." },
+    "provider.transferEnded": { "source": "provider", "outcomes": ["completed", "busy", "noAnswer", "failed", "canceled"], "meaning": "The leg to the owner's device ended." },
+    "provider.callEnded": { "source": "provider", "outcomes": ["completed", "busy", "noAnswer", "failed", "canceled"], "meaning": "The provider's final status for the call." },
+    "policy.rejected": { "source": "internal", "meaning": "Policy refused the call before answering." },
+    "policy.fallbackRequired": { "source": "internal", "meaning": "Policy sends the call to the fallback route (account suspended, usage exhausted, service unavailable)." },
+    "secretary.transferRequested": { "source": "internal", "meaning": "The secretary, with the permission engine's approval, asks to transfer the caller to the owner." },
+    "secretary.concluded": { "source": "internal", "meaning": "The secretary finished the conversation and will say goodbye." },
+    "timeout.relaySetup": { "source": "internal", "meaning": "The conversation session did not start in time." },
+    "timeout.transfer": { "source": "internal", "meaning": "A safety timer for a transfer that the provider has not resolved. It is longer than the provider's own ring timeout." },
+    "limit.durationReached": { "source": "internal", "meaning": "The conversation reached its maximum length." }
+  },
+  "guards": {
+    "transferAllowed": "transferAttempts is below maxTransferAttempts",
+    "handoffUnconfirmed": "handoffConfirmed is false",
+    "handoffConfirmed": "handoffConfirmed is true"
+  },
+  "effects": {
+    "armRelayWatchdog": "Start the timer that raises timeout.relaySetup.",
+    "endRelayWithHandoff": "Send the session end message with hand-off data and keep the telephone connection open.",
+    "armTransferWatchdog": "Start the timer that raises timeout.transfer.",
+    "dialRegisteredClient": "Answer the provider's callback with instructions that ring the owner's registered device.",
+    "returnCallerToSecretary": "Answer the provider's callback with instructions that start a new conversation session, telling the secretary the transfer failed.",
+    "routeToFallback": "Answer the provider with the fallback route instructions.",
+    "speakGoodbyeAndHangUp": "Let the secretary finish speaking, then end the call.",
+    "finalizeRecord": "Close the call record: summary, outcome, follow-ups."
+  },
+  "transitions": [
+    { "from": ["received"], "event": "provider.callAnswered", "to": "connected", "effects": ["armRelayWatchdog"] },
+    { "from": ["received", "connected"], "event": "provider.relaySetup", "to": "conversing" },
+    { "from": ["received"], "event": "policy.rejected", "to": "rejected", "effects": ["finalizeRecord"] },
+    { "from": ["received", "connected", "conversing", "transferFailed"], "event": "policy.fallbackRequired", "to": "fallback", "effects": ["routeToFallback"] },
+    { "from": ["received"], "event": "provider.callEnded", "outcomes": ["canceled", "busy", "noAnswer"], "to": "missed", "effects": ["finalizeRecord"] },
+
+    { "from": ["connected"], "event": "timeout.relaySetup", "to": "fallback", "effects": ["routeToFallback"] },
+    { "from": ["connected"], "event": "provider.relayEnded", "outcomes": ["failed"], "to": "fallback", "effects": ["routeToFallback"] },
+
+    { "from": ["conversing"], "event": "secretary.transferRequested", "guard": "transferAllowed", "to": "transferPending", "increments": ["transferAttempts"], "sets": { "transfer": "requested", "handoffConfirmed": false }, "effects": ["endRelayWithHandoff", "armTransferWatchdog"] },
+    { "from": ["conversing"], "event": "secretary.concluded", "to": "ending", "effects": ["speakGoodbyeAndHangUp"] },
+    { "from": ["conversing"], "event": "limit.durationReached", "to": "ending", "effects": ["speakGoodbyeAndHangUp"] },
+    { "from": ["conversing"], "event": "provider.relayEnded", "outcomes": ["completed"], "to": "ending" },
+    { "from": ["conversing"], "event": "provider.relayEnded", "outcomes": ["failed"], "to": "fallback", "effects": ["routeToFallback"] },
+
+    { "from": ["transferPending"], "event": "provider.relayEnded", "outcomes": ["handoff"], "guard": "handoffUnconfirmed", "to": "transferPending", "sets": { "handoffConfirmed": true }, "effects": ["dialRegisteredClient"] },
+    { "from": ["transferPending"], "event": "provider.relayEnded", "outcomes": ["handoff"], "guard": "handoffConfirmed", "to": "transferPending" },
+    { "from": ["transferPending"], "event": "provider.relayEnded", "outcomes": ["failed"], "to": "transferFailed", "sets": { "transfer": "failed" }, "effects": ["returnCallerToSecretary", "armRelayWatchdog"] },
+    { "from": ["transferPending"], "event": "provider.transferRinging", "to": "transferRinging", "sets": { "transfer": "ringing" } },
+    { "from": ["transferPending", "transferRinging", "transferFailed"], "event": "provider.transferAnswered", "to": "bridged", "sets": { "transfer": "bridged" } },
+    { "from": ["transferPending", "transferRinging"], "event": "provider.transferEnded", "outcomes": ["busy", "noAnswer", "failed", "canceled"], "to": "transferFailed", "sets": { "transfer": "failed" }, "effects": ["returnCallerToSecretary", "armRelayWatchdog"] },
+    { "from": ["transferPending", "transferRinging"], "event": "timeout.transfer", "to": "transferFailed", "sets": { "transfer": "failed" }, "effects": ["returnCallerToSecretary", "armRelayWatchdog"] },
+
+    { "from": ["transferFailed"], "event": "provider.relaySetup", "to": "conversing" },
+    { "from": ["transferFailed"], "event": "timeout.relaySetup", "to": "fallback", "effects": ["routeToFallback"] },
+
+    { "from": ["bridged"], "event": "provider.transferEnded", "outcomes": ["completed"], "to": "ending", "sets": { "transfer": "completed" } },
+    { "from": ["bridged"], "event": "provider.transferEnded", "outcomes": ["busy", "noAnswer", "failed", "canceled"], "to": "ending", "sets": { "transfer": "interrupted" } },
+
+    { "from": ["transferPending", "transferRinging"], "event": "provider.callEnded", "outcomes": ["completed"], "to": "completed", "sets": { "transfer": "abandoned" }, "effects": ["finalizeRecord"] },
+    { "from": ["bridged"], "event": "provider.callEnded", "outcomes": ["completed"], "to": "completed", "sets": { "transfer": "completed" }, "effects": ["finalizeRecord"] },
+    { "from": ["received", "connected", "conversing", "transferFailed", "ending", "fallback"], "event": "provider.callEnded", "outcomes": ["completed"], "to": "completed", "effects": ["finalizeRecord"] },
+    { "from": ["received", "connected", "conversing", "transferPending", "transferRinging", "bridged", "transferFailed", "ending", "fallback"], "event": "provider.callEnded", "outcomes": ["failed"], "to": "failed", "effects": ["finalizeRecord"] }
+  ],
+  "ignored": {
+    "note": "Events that are valid but change nothing: duplicates, or late events already implied by the current state. Anything else without a transition is an anomaly.",
+    "everywhereElse": ["provider.callAnswered", "timeout.relaySetup", "timeout.transfer", "limit.durationReached"],
+    "byState": {
+      "connected": [],
+      "conversing": ["provider.relaySetup", "provider.transferRinging", "provider.transferEnded", "provider.relayEnded:handoff"],
+      "transferPending": ["secretary.transferRequested", "policy.fallbackRequired"],
+      "transferRinging": ["provider.transferRinging", "provider.relayEnded:handoff", "secretary.transferRequested", "policy.fallbackRequired"],
+      "bridged": ["provider.transferRinging", "provider.transferAnswered", "provider.relayEnded:handoff", "secretary.transferRequested", "policy.fallbackRequired"],
+      "transferFailed": ["provider.transferRinging", "provider.transferEnded", "provider.relayEnded:handoff", "secretary.transferRequested"],
+      "ending": ["provider.relaySetup", "provider.relayEnded", "provider.transferRinging", "provider.transferEnded", "secretary.concluded", "secretary.transferRequested", "policy.fallbackRequired"],
+      "fallback": ["provider.relaySetup", "provider.relayEnded", "provider.transferRinging", "provider.transferAnswered", "provider.transferEnded", "secretary.concluded", "secretary.transferRequested", "policy.fallbackRequired"]
+    }
+  },
+  "invariants": [
+    "completed is reached only through provider.callEnded with outcome completed.",
+    "bridged is reached only through provider.transferAnswered.",
+    "conversing is reached only through provider.relaySetup.",
+    "Terminal states have no outgoing transitions.",
+    "transferAttempts never exceeds maxTransferAttempts.",
+    "No effect is produced by an event whose disposition is ignored, duplicate, anomaly or terminal."
+  ]
+}

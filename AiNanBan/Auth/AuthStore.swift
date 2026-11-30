@@ -9,6 +9,7 @@ enum AuthError: LocalizedError {
     case noAccountOnDevice
     case wrongCredentials
     case wrongPassword
+    case samePassword
     case notLocked
     /// Too many wrong passwords in a row; password entry is paused.
     case tooManyAttempts(retryAfter: TimeInterval)
@@ -21,6 +22,7 @@ enum AuthError: LocalizedError {
         case .noAccountOnDevice: "There is no account on this device yet. Create one to get started."
         case .wrongCredentials: "That email or password isn't right."
         case .wrongPassword: "That password isn't right."
+        case .samePassword: "Choose a different password from the current one."
         case .notLocked: "The app is not locked."
         case let .tooManyAttempts(retryAfter):
             "Too many wrong passwords. Try again in \(Duration.seconds(retryAfter.rounded(.up)).formatted(.units(allowed: [.minutes, .seconds], width: .wide, maximumUnitCount: 1)))."
@@ -115,6 +117,26 @@ final class AuthStore {
         }
     }
 
+    /// Replaces the password after checking the current one. The check counts towards the same
+    /// attempt limit as signing in. The session is kept: changing a password does not sign anyone out.
+    func changePassword(current: String, to new: String) async throws {
+        guard let accountEmail else { throw AuthError.noAccountOnDevice }
+        do {
+            try await verify(email: accountEmail, password: current)
+        } catch AuthError.wrongCredentials {
+            throw AuthError.wrongPassword
+        }
+        guard new.count >= Self.minimumPasswordLength else {
+            throw AuthError.weakPassword(minimumLength: Self.minimumPasswordLength)
+        }
+        guard new != current else { throw AuthError.samePassword }
+
+        let salt = try PasswordHasher.randomBytes(count: PasswordHasher.saltLength)
+        let iterations = PasswordHasher.iterations
+        let hash = try await PasswordHasher.hash(password: new, salt: salt, iterations: iterations)
+        try save(AccountRecord(email: accountEmail, salt: salt, hash: hash, iterations: iterations), for: Key.account)
+    }
+
     func signOut() throws {
         try keychain.delete(Key.session)
         phase = .signedOut
@@ -141,13 +163,20 @@ final class AuthStore {
 
     /// Whether the app should lock again after being away for `seconds`. Time spent in the
     /// "inactive" state (a Face ID prompt, Notification Center) is not time away.
-    nonisolated static func shouldRelock(faceIDEnabled: Bool, isActive: Bool, awayFor seconds: TimeInterval) -> Bool {
-        faceIDEnabled && isActive && seconds >= relockAfterAway
+    /// `after` is the owner's chosen delay; nil means "only when the app is opened from scratch".
+    nonisolated static func shouldRelock(
+        faceIDEnabled: Bool,
+        isActive: Bool,
+        awayFor seconds: TimeInterval,
+        after limit: TimeInterval? = relockAfterAway
+    ) -> Bool {
+        guard faceIDEnabled, isActive, let limit else { return false }
+        return seconds >= limit
     }
 
-    /// Locks the app if Face ID is on and the owner was away long enough.
-    func lockIfAway(for seconds: TimeInterval) {
-        if Self.shouldRelock(faceIDEnabled: isFaceIDEnabled, isActive: phase == .active, awayFor: seconds) {
+    /// Locks the app if Face ID is on and the owner was away for at least `limit` seconds.
+    func lockIfAway(for seconds: TimeInterval, after limit: TimeInterval? = relockAfterAway) {
+        if Self.shouldRelock(faceIDEnabled: isFaceIDEnabled, isActive: phase == .active, awayFor: seconds, after: limit) {
             phase = .locked
         }
     }

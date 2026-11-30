@@ -1,12 +1,17 @@
 # Roadmap and status
 
-Where the product stands against the development briefs, and what is blocked. Updated with every version; see [CHANGELOG.md](CHANGELOG.md).
+Where the product stands against the development briefs, and what is blocked. Updated with every version; see [CHANGELOG.md](../CHANGELOG.md).
 
 ## Corrections to earlier assumptions
 
 - **No permission engine, Activity Center or secretary-preference enforcement exists.** A briefing described them as existing. The code only stores the preferences. They must be built before any tool or connector can act.
 - **There is no Echo connector in this app and there never was.** Echo Employment Agency is an internal company platform. This app does not depend on it, mention it, or require Tailscale. Support goes to a customer-facing endpoint or mailbox ([phase 8](#phases)).
 - The Locally AI Shortcuts hand-off is gone; nothing external is needed to run the assistant.
+- **The Metal Toolchain no longer blocks the build.** It is installed on the development Mac (build 27B47) and the whole project, including the real MLX engine, builds for iOS (2026-11-29). Earlier versions of this page and the audit said MLX had never been compiled; that is no longer true. Inference has still never run on a device.
+
+## Settings
+
+Every Settings screen does real work as of 0.3.0: My profile, Security (including change password and the re-lock delay), Privacy and data (export, clear, delete), Notifications (daily briefing reminder), Help and support (mail hand-off with a reference number), Legal and licences, Local Intelligence, Connectors (Apple live; Google, Microsoft and Files listed as unavailable with reasons) and Secretary preferences. Two things are stored but not applied because the assistant cannot act yet: the Restricted, Balanced and Proactive authority modes and the secretary preferences. Help and support has no server behind it, so there is no automatic confirmation email.
 
 ## Phases
 
@@ -14,16 +19,16 @@ Order from the latest briefing. "Working" means built and exercised; "Written, u
 
 | # | Phase | Status |
 | --- | --- | --- |
-| 1 | Native MLX inference engine | Written, untested on target. Streaming, stop, context, reuse, retrieval, validated tool requests. **Blocked:** the Metal Toolchain cannot be installed on the development Mac (its network is flagged metered), so MLX has never been compiled here |
+| 1 | Native MLX inference engine | Written, compiles for iOS, **never run on a device**. Streaming, stop, context, reuse, retrieval, validated tool requests. Next: run the first-run checklist on a physical iPhone ([local-intelligence.md](local-intelligence.md)) |
 | 2 | Automatic model installation and onboarding | Working in unit tests and the simulator: confirmation, device check, Wi-Fi gate, resumable verified download, repair. The real download has not run |
 | 3 | Offline conversation and interruption testing | Interruption covered by tests with a fake engine. Offline and real-model interruption need a physical iPhone |
 | 4 | Apple Contacts, Calendar, Reminders, Files | Contacts, Calendar, Reminders connect and feed the briefing (read only). Creating events and reminders and the Files picker are not built; they need the permission engine |
 | 5 | Personal memory and commitments | Memory exists (owner-entered, editable, deletable, retrieved per message). Sources, confirmed versus inferred, search, commitment tracker: not built |
 | 6 | Google and Microsoft connectors | Not started. Needs OAuth client IDs (Google Cloud and Microsoft Entra registrations), redirect URIs and, for Gmail, Google's restricted-scope verification |
 | 7 | Daily briefing and Activity Center | Briefing shows appointments and reminders only. Activity Center, approvals, reversal: not built |
-| 8 | Customer support submission | Not started. Needs an endpoint or mailbox access at `support@aiforpurepublicuse.ai` |
-| 9 | Telephone screening | Not started. Needs a telephony provider account and legal review; see below |
-| 10 | End-to-end physical iPhone testing | Not started. A paired iPhone 17 is available, but the build is blocked by phase 1 |
+| 8 | Customer support submission | Partly built (0.3.0): four request types prepare an email to `support@aiforpurepublicuse.ai` with a reference number. No server, attachments or automatic acknowledgement |
+| 9 | Telephone screening | Milestone A done: architecture, decisions, call state machine, draft API contract and a simulator, all offline. Nothing live. See [Telephone screening](#telephone-screening) |
+| 10 | End-to-end physical iPhone testing | Not started. A paired iPhone 17 is available and the build is no longer blocked; running it needs the owner's signing team |
 
 Real-time voice (continuous speech recognition and streaming speech with barge-in and echo cancellation) depends on phases 1 to 3 and is not started.
 
@@ -51,12 +56,25 @@ Sign-in must not be simulated when a provider is not configured: the button shou
 
 ## Telephone screening
 
-iOS does not let a third-party app answer or screen cellular calls. The workable design is carrier forwarding to a number that a telephony provider answers, with the secretary service running off the phone (always-on, authenticated, independent of any internal platform). Twilio ConversationRelay is the leading candidate. Conditional forwarding codes vary by carrier and can loop, so a dedicated test number comes first. Recording-consent and AI-disclosure rules differ by state and country. **No number will be bought, no forwarding turned on and no live communication enabled without explicit approval.**
+iOS does not let a third-party app answer or screen cellular calls. The design is carrier forwarding to a number a telephony provider answers, with the secretary service running off the phone: always on, authenticated and independent of any internal platform. The architecture is in [architecture.md](architecture.md), the decisions in [adr/](adr/README.md), the operating detail in [telephony.md](telephony.md) and the contract in [api/](api/README.md).
+
+| Milestone | Scope | Needs approval or external setup | Status |
+| --- | --- | --- | --- |
+| **A** Foundation | Architecture, decisions, call state machine, API contract, permission boundaries, simulated telephone infrastructure; release management and the in-app version history | No | **Done in 0.4.0** (simulated only) |
+| **B** Real telephone conversation | A dedicated test number; real incoming calls, natural conversation, interruption and message-taking with synthetic data | Yes: provider account, number, hosting, hosted model, spending cap ([phase-b-requirements.md](phase-b-requirements.md)) | Not started |
+| **C** Physical iPhone handover | Authenticated VoIP registration; verified call transfer to a physical iPhone | Yes: Apple Developer membership, VoIP push credential | Not started |
+| **D** Carrier forwarding | Conditional and unconditional forwarding on an approved test line; voicemail and loop prevention | Yes: a test line and carrier access | Not started |
+| **E** Authorized secretary actions | Permission engine, approved knowledge, calendar availability, pending scheduling requests, verified actions | Calendar access | Not started |
+| **F** Product integration | Calls tab, Activity Center, notifications, personal voice, setup experience | No | Not started |
+| **G** Commercial hardening | Remaining audit findings, security testing, privacy review, cost measurement, accessibility, reliability | Counsel, testers | Not started |
+
+**No number will be bought, no forwarding turned on, no paid service subscribed, no live call made and no private customer information uploaded without explicit approval.** A milestone that needs external configuration, spending, customer data or carrier changes does not start by itself.
 
 ## Decisions and inputs needed from the owner
 
-1. Network for installing the Metal Toolchain (unblocks every real-model step).
-2. Identity provider and what data goes to the cloud (above).
-3. Apple Developer Program membership and a final bundle identifier.
-4. Google Cloud and Microsoft Entra registrations when the connector phase starts.
-5. Counsel review of the Gemma terms, recording consent and AI disclosure before release.
+1. Identity provider and what data goes to the cloud (above).
+2. Apple Developer Program membership and a final bundle identifier.
+3. A physical-iPhone run of the on-device model: open the project in Xcode with your signing team, per [local-intelligence.md](local-intelligence.md#first-run-on-a-physical-iphone).
+4. For milestone B: the nine decisions in [phase-b-requirements.md](phase-b-requirements.md#decisions-only-the-owner-can-make), starting with approval of the gateway framework and the provider evaluation.
+5. Google Cloud and Microsoft Entra registrations when the connector phase starts.
+6. Counsel review of the Gemma terms, recording consent, AI disclosure and the privacy policy before release.

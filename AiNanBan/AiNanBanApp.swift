@@ -17,7 +17,12 @@ struct AiNanBanApp: App {
                 .environment(services.connectors)
                 .environment(services.onboarding)
                 .environment(services.digest)
+                .environment(services.settings)
+                .environment(services.avatar)
+                .environment(services.support)
+                .environment(services.notifier)
                 .environment(services.intelligence)
+                .environment(services.whatsNew)
                 .tint(Theme.accent)
                 // Frees the model's memory when iOS asks for it; it reloads on the next message.
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in

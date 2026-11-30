@@ -1,0 +1,9 @@
+#!/bin/sh
+# Blocks a commit when the version, changelog, in-app history, README and Xcode project disagree,
+# or when the release scripts' own tests fail. Enable once per clone:
+#   git config core.hooksPath scripts/hooks
+set -e
+cd "$(git rev-parse --show-toplevel)"
+python3 scripts/release.py check
+python3 -m unittest discover -s scripts -q
+python3 -m unittest discover -s telephony/gateway -q

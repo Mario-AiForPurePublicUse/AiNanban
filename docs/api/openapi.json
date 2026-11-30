@@ -1,0 +1,588 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AiNanBan telephone backend API",
+    "version": "0.1.0",
+    "summary": "Draft contract between the AiNanBan iPhone app, the telephone provider and the backend. Nothing here is implemented.",
+    "description": "This is a design contract written before any server exists. Operations carry `x-phase`, the milestone (B to F) in which they are built, and `x-verification` where behaviour of the telephone provider has not been confirmed against a real call. The real-time conversation WebSocket is not expressible in OpenAPI; see docs/api/README.md. Versioning: the path prefix is the major version (`/v1`); the `info.version` of this document is the contract version recorded in release/releases.json. While it is 0.x, breaking changes are allowed and are listed in CHANGELOG.md under Compatibility Changes."
+  },
+  "servers": [
+    { "url": "https://api.dev.example.invalid", "description": "Development. A placeholder: no server exists and no domain has been chosen." }
+  ],
+  "tags": [
+    { "name": "provider", "description": "Called by the telephone provider. Authenticated by the provider's request signature, never by a customer token." },
+    { "name": "telephone", "description": "Called by the iPhone app. Authenticated as one customer." },
+    { "name": "calls", "description": "Call records and activity for one customer." },
+    { "name": "voip", "description": "Registering the customer's iPhone to receive transferred calls." },
+    { "name": "operations", "description": "Service health and usage." }
+  ],
+  "components": {
+    "securitySchemes": {
+      "customerBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "A short-lived access token for one customer, issued by the identity provider (not yet chosen; see docs/roadmap.md). The backend derives the customer identifier from the verified token and never from a request field."
+      },
+      "providerSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Twilio-Signature",
+        "description": "The provider signs each request with the account's signing secret over the full URL and the form parameters. The backend recomputes and compares in constant time, and rejects the request before reading its body further. Applies to webhooks and to the WebSocket handshake.",
+        "x-verification": "The scheme is documented by the provider for webhooks. That the handshake of the real-time conversation connection is signed the same way is stated on the provider's onboarding page; confirm with a real connection in milestone B."
+      }
+    },
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "A client-generated unique value (UUID). Repeating a request with the same key and body returns the first response; the same key with a different body returns 409 idempotency_conflict. Keys are kept for 24 hours.",
+        "schema": { "type": "string", "minLength": 16, "maxLength": 128 }
+      },
+      "AppVersion": {
+        "name": "X-AiNanBan-App-Version",
+        "in": "header",
+        "required": true,
+        "description": "The app's marketing version. Below the backend's minimum the response is 426 app_version_unsupported.",
+        "schema": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+      },
+      "CallId": {
+        "name": "callId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string" }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25 }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Every failure carries the stage that failed, the underlying code and a reason. A refusal is never reported as a timeout or an unknown error.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+      }
+    },
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
+        "properties": { "error": { "$ref": "#/components/schemas/Error" } }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["code", "stage", "message", "requestId", "retryable"],
+        "properties": {
+          "code": { "type": "string", "description": "Stable machine-readable code, for example unauthenticated, forbidden, not_found, idempotency_conflict, app_version_unsupported, rate_limited, usage_limit_reached, signature_invalid, profile_revoked, validation_failed, provider_error, internal_error." },
+          "stage": { "type": "string", "description": "Where it failed, for example authentication, validation, authorization, provider, storage." },
+          "providerCode": { "type": ["string", "null"], "description": "The provider's own error code when the provider refused or failed, unmodified." },
+          "message": { "type": "string", "description": "The reason, without credentials or personal content." },
+          "requestId": { "type": "string" },
+          "retryable": { "type": "boolean" }
+        }
+      },
+      "CallState": {
+        "type": "string",
+        "description": "The states of telephony/spec/call-state-machine.json. A test keeps this list equal to the specification.",
+        "enum": ["received", "connected", "conversing", "transferPending", "transferRinging", "bridged", "transferFailed", "ending", "fallback", "completed", "missed", "failed", "rejected"]
+      },
+      "TransferStatus": {
+        "type": "string",
+        "description": "The provider-confirmed outcome of a transfer to the owner. 'bridged' and 'completed' require the provider to have confirmed the answer.",
+        "enum": ["none", "requested", "ringing", "bridged", "completed", "interrupted", "failed", "abandoned"]
+      },
+      "RequestCategory": {
+        "type": "string",
+        "enum": ["generalInformation", "meetingRequest", "callbackRequest", "messageForOwner", "directConversationRequest", "suspiciousOrUnknown", "undetermined"]
+      },
+      "PermissionDecision": {
+        "type": "object",
+        "required": ["action", "decision", "decidedAt"],
+        "description": "A concise authorization record. It never contains the model's reasoning.",
+        "properties": {
+          "action": { "type": "string", "description": "The proposed action, for example takeMessage, proposeAppointment, transferCall, shareInformation." },
+          "decision": { "type": "string", "enum": ["allowed", "requiresApproval", "denied"] },
+          "reason": { "type": "string" },
+          "decidedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CallRecord": {
+        "type": "object",
+        "required": ["id", "customerId", "state", "startedAt", "transfer", "isTest"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "description": "Internal call identifier." },
+          "providerCallId": { "type": ["string", "null"], "description": "The provider's identifier for the call." },
+          "customerId": { "type": "string" },
+          "state": { "$ref": "#/components/schemas/CallState" },
+          "transfer": { "$ref": "#/components/schemas/TransferStatus" },
+          "isTest": { "type": "boolean", "description": "True for a call made during setup verification." },
+          "callerNumber": { "type": ["string", "null"], "description": "Caller ID as presented. It is not verified identity." },
+          "callerName": { "type": ["string", "null"], "description": "The name the caller gave, as spoken. Not verified." },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "durationSeconds": { "type": ["integer", "null"], "description": "Present only once the provider confirmed the call ended." },
+          "category": { "$ref": "#/components/schemas/RequestCategory" },
+          "summary": { "type": ["string", "null"] },
+          "informationUsed": { "type": "array", "items": { "type": "string" }, "description": "Which approved profile items were used, by title." },
+          "actionsProposed": { "type": "array", "items": { "type": "string" } },
+          "actionsCompleted": { "type": "array", "items": { "type": "string" }, "description": "Only actions whose result was verified." },
+          "permissionDecisions": { "type": "array", "items": { "$ref": "#/components/schemas/PermissionDecision" } },
+          "followUps": { "type": "array", "items": { "$ref": "#/components/schemas/FollowUp" } }
+        }
+      },
+      "FollowUp": {
+        "type": "object",
+        "required": ["id", "kind", "status"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "kind": { "type": "string", "enum": ["message", "callback", "schedulingRequest"] },
+          "status": { "type": "string", "enum": ["open", "done", "dismissed"] },
+          "detail": { "type": "string" }
+        }
+      },
+      "CallPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/CallRecord" } },
+          "nextCursor": { "type": ["string", "null"] }
+        }
+      },
+      "TelephoneStatus": {
+        "type": "object",
+        "required": ["screeningPreference", "forwardingVerified", "serviceAvailability"],
+        "description": "Three separate facts, never merged: what the customer asked for, what was last verified with a real test call, and what the service can do right now.",
+        "properties": {
+          "assignedNumber": { "type": ["string", "null"], "description": "E.164. Null until a number is assigned." },
+          "verifiedOwnerNumber": { "type": ["string", "null"], "description": "E.164. Null until ownership is verified." },
+          "screeningMode": { "type": "string", "enum": ["dedicatedNumber", "conditionalForwarding", "unconditionalForwarding"] },
+          "carrier": { "type": ["string", "null"] },
+          "screeningPreference": { "type": "string", "enum": ["on", "paused"], "description": "What the customer chose in the app. Pausing here does not turn off carrier forwarding." },
+          "forwardingVerified": {
+            "type": "object",
+            "required": ["status"],
+            "properties": {
+              "status": { "type": "string", "enum": ["neverVerified", "verified", "failed", "stale"] },
+              "verifiedAt": { "type": ["string", "null"], "format": "date-time" }
+            }
+          },
+          "serviceAvailability": { "type": "string", "enum": ["available", "degraded", "unavailable"] },
+          "voipRegistered": { "type": "boolean" }
+        }
+      },
+      "TelephoneProfile": {
+        "type": "object",
+        "required": ["customerId", "version", "updatedAt", "revoked", "items"],
+        "description": "The minimal profile the customer explicitly authorized for external telephone use. Never the full memory, contacts, calendar, email or conversations.",
+        "properties": {
+          "customerId": { "type": "string" },
+          "version": { "type": "integer", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "revoked": { "type": "boolean" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ProfileItem" } }
+        }
+      },
+      "ProfileItem": {
+        "type": "object",
+        "required": ["id", "kind", "scope", "version", "updatedAt", "revoked", "value"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "kind": { "type": "string", "enum": ["preferredName", "greeting", "workingHours", "professionalInformation", "frequentQuestion", "schedulingPreference", "priorityContactRule", "interruptionPreference", "callbackPreference", "availability"] },
+          "scope": { "type": "string", "enum": ["telephoneSecretary"], "description": "The permission scope the customer granted." },
+          "version": { "type": "integer", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "revoked": { "type": "boolean", "description": "A revoked item is rejected when evaluating any new action." },
+          "value": { "type": "string", "maxLength": 2000 }
+        }
+      },
+      "VoipAccessToken": {
+        "type": "object",
+        "required": ["token", "identity", "expiresAt"],
+        "properties": {
+          "token": { "type": "string", "description": "A provider access token with a voice grant, valid for at most one hour. Never stored by the app beyond its lifetime." },
+          "identity": { "type": "string", "description": "The customer-bound identity the provider rings." },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Usage": {
+        "type": "object",
+        "required": ["periodStart", "periodEnd", "incomingMinutes", "limits"],
+        "properties": {
+          "periodStart": { "type": "string", "format": "date-time" },
+          "periodEnd": { "type": "string", "format": "date-time" },
+          "incomingMinutes": { "type": "number" },
+          "transferMinutes": { "type": "number" },
+          "hostedInferenceTokens": { "type": "integer" },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "incomingMinutes": { "type": "number" },
+              "transferMinutes": { "type": "number" },
+              "maxCallSeconds": { "type": "integer" },
+              "maxTransferAttempts": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status", "apiVersion"],
+        "properties": {
+          "status": { "type": "string", "enum": ["ok", "degraded", "down"] },
+          "apiVersion": { "type": "string" },
+          "minimumAppVersion": { "type": "string" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "tags": ["operations"],
+        "operationId": "getHealth",
+        "summary": "Service health.",
+        "x-phase": "B",
+        "security": [],
+        "responses": {
+          "200": { "description": "Health.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/provider/voice": {
+      "post": {
+        "tags": ["provider"],
+        "operationId": "receiveIncomingCall",
+        "summary": "Incoming call notification from the provider.",
+        "description": "Verifies the signature, routes the called number to one customer, creates the call record in state `received`, and answers with instructions that start the real-time conversation, or with the fallback route when the customer's service is paused, suspended or over its limits. Repeated delivery of the same call must not create a second record.",
+        "x-phase": "B",
+        "x-verification": "Form parameters (CallSid, From, To, CallStatus, Direction) are standard provider webhook fields. The idempotency header the provider sends on retries has not been confirmed.",
+        "security": [{ "providerSignature": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["CallSid", "From", "To"],
+                "properties": {
+                  "CallSid": { "type": "string" },
+                  "From": { "type": "string" },
+                  "To": { "type": "string" },
+                  "ForwardedFrom": { "type": "string" },
+                  "CallStatus": { "type": "string" },
+                  "Direction": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Instructions for the provider.", "content": { "application/xml": { "schema": { "type": "string" } } } },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/provider/call-status": {
+      "post": {
+        "tags": ["provider"],
+        "operationId": "receiveCallStatus",
+        "summary": "Status of the incoming call leg.",
+        "description": "Becomes `provider.callAnswered` and `provider.callEnded` events. Delivery can be repeated, late or out of order; the state machine absorbs that.",
+        "x-phase": "B",
+        "security": [{ "providerSignature": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["CallSid", "CallStatus"],
+                "properties": {
+                  "CallSid": { "type": "string" },
+                  "CallStatus": { "type": "string", "enum": ["ringing", "in-progress", "completed", "busy", "no-answer", "failed", "canceled"] },
+                  "CallDuration": { "type": "string" },
+                  "SequenceNumber": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Accepted." },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/provider/relay-action": {
+      "post": {
+        "tags": ["provider"],
+        "operationId": "receiveRelayAction",
+        "summary": "The real-time conversation session ended; the provider asks what to do next.",
+        "description": "The reply is instructions: ring the customer's registered device after a hand-off, start a new conversation session after a failed transfer, or take the fallback route. The telephone connection must not be ended when the session ends.",
+        "x-phase": "C",
+        "x-verification": "The parameter names below come from a model-generated summary of the provider's reference and have not been checked against a real callback. The HTTP method, and whether the reply may continue with a dial instruction, are not confirmed. Verify with a test call before relying on any of it.",
+        "security": [{ "providerSignature": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["CallSid"],
+                "properties": {
+                  "CallSid": { "type": "string" },
+                  "SessionId": { "type": "string" },
+                  "SessionStatus": { "type": "string" },
+                  "SessionDuration": { "type": "string" },
+                  "HandoffData": { "type": "string", "description": "JSON string the gateway supplied when it ended the session." },
+                  "ErrorCode": { "type": "string" },
+                  "ErrorMessage": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Instructions for the provider.", "content": { "application/xml": { "schema": { "type": "string" } } } },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/provider/transfer-status": {
+      "post": {
+        "tags": ["provider"],
+        "operationId": "receiveTransferStatus",
+        "summary": "Status of the leg that rings the customer's iPhone.",
+        "description": "Becomes `provider.transferRinging`, `provider.transferAnswered` and `provider.transferEnded`. Only these events may mark a transfer answered or bridged.",
+        "x-phase": "C",
+        "x-verification": "Which status events the provider offers for a client leg is documented; the exact parameters and ordering are unverified.",
+        "security": [{ "providerSignature": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["CallSid"],
+                "properties": {
+                  "CallSid": { "type": "string" },
+                  "ParentCallSid": { "type": "string" },
+                  "CallStatus": { "type": "string" },
+                  "SequenceNumber": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Accepted." },
+          "403": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/telephone/status": {
+      "get": {
+        "tags": ["telephone"],
+        "operationId": "getTelephoneStatus",
+        "summary": "The customer's telephone secretary status.",
+        "x-phase": "F",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }],
+        "responses": {
+          "200": { "description": "Status.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TelephoneStatus" } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/telephone/screening": {
+      "put": {
+        "tags": ["telephone"],
+        "operationId": "setScreeningPreference",
+        "summary": "Pause or resume screening in AiNanBan.",
+        "description": "Changes the preference only. It cannot turn carrier forwarding on or off, and while forwarding is active the service keeps a pass-through route so callers still reach the owner.",
+        "x-phase": "D",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "required": ["preference"], "properties": { "preference": { "type": "string", "enum": ["on", "paused"] } } } } }
+        },
+        "responses": {
+          "200": { "description": "Updated status.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TelephoneStatus" } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/telephone/profile": {
+      "get": {
+        "tags": ["telephone"],
+        "operationId": "getTelephoneProfile",
+        "summary": "The synchronized telephone secretary profile.",
+        "x-phase": "E",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }],
+        "responses": {
+          "200": { "description": "The profile.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TelephoneProfile" } } } },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "put": {
+        "tags": ["telephone"],
+        "operationId": "replaceTelephoneProfile",
+        "summary": "Replace the profile with the customer's authorized items.",
+        "description": "The server rejects an older `version` with 409 so a stale device cannot overwrite newer data. Items the customer revoked are kept with `revoked: true` so the gateway can reject outdated knowledge.",
+        "x-phase": "E",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TelephoneProfile" } } } },
+        "responses": {
+          "200": { "description": "Stored profile.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TelephoneProfile" } } } },
+          "409": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "tags": ["telephone"],
+        "operationId": "deleteTelephoneProfile",
+        "summary": "Revoke and delete everything synchronized.",
+        "x-phase": "E",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }],
+        "responses": {
+          "204": { "description": "Deleted. Calls in progress stop using it immediately." },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/telephone/test-sessions": {
+      "post": {
+        "tags": ["telephone"],
+        "operationId": "startTestSession",
+        "summary": "Arm a setup test, then the owner calls the assigned number.",
+        "description": "The service never places an outbound call. The owner dials the assigned number from the verified number; the resulting call record is marked `isTest`.",
+        "x-phase": "D",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "202": { "description": "Armed for ten minutes.", "content": { "application/json": { "schema": { "type": "object", "required": ["expiresAt"], "properties": { "expiresAt": { "type": "string", "format": "date-time" } } } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/voip/access-token": {
+      "post": {
+        "tags": ["voip"],
+        "operationId": "issueVoipAccessToken",
+        "summary": "A short-lived token for the iPhone to register for transferred calls.",
+        "x-phase": "C",
+        "x-verification": "The provider's maximum token lifetime is 24 hours per its FAQ; one hour is the design value.",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }],
+        "responses": {
+          "200": { "description": "Token.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VoipAccessToken" } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/voip/registration": {
+      "delete": {
+        "tags": ["voip"],
+        "operationId": "removeVoipRegistration",
+        "summary": "Stop transferring calls to this iPhone.",
+        "description": "Called on sign-out, account deletion and when the customer revokes the device. The backend also removes the registration itself so a lost token cannot ring the device.",
+        "x-phase": "C",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }],
+        "responses": {
+          "204": { "description": "Removed." },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/calls": {
+      "get": {
+        "tags": ["calls"],
+        "operationId": "listCalls",
+        "summary": "Recent calls, newest first.",
+        "x-phase": "F",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }, { "$ref": "#/components/parameters/Cursor" }, { "$ref": "#/components/parameters/Limit" }],
+        "responses": {
+          "200": { "description": "A page of calls.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CallPage" } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/calls/{callId}": {
+      "get": {
+        "tags": ["calls"],
+        "operationId": "getCall",
+        "summary": "One call record.",
+        "x-phase": "F",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }, { "$ref": "#/components/parameters/CallId" }],
+        "responses": {
+          "200": { "description": "The record.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CallRecord" } } } },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "tags": ["calls"],
+        "operationId": "deleteCall",
+        "summary": "Delete one call record.",
+        "x-phase": "F",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }, { "$ref": "#/components/parameters/CallId" }],
+        "responses": {
+          "204": { "description": "Deleted." },
+          "404": { "$ref": "#/components/responses/Error" },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/usage": {
+      "get": {
+        "tags": ["operations"],
+        "operationId": "getUsage",
+        "summary": "Usage in the current period against the customer's limits.",
+        "x-phase": "F",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }],
+        "responses": {
+          "200": { "description": "Usage.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Usage" } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/account": {
+      "delete": {
+        "tags": ["telephone"],
+        "operationId": "deleteBackendAccount",
+        "summary": "Delete everything the backend holds for the customer.",
+        "description": "Removes the profile, call records, the assigned number's routing and the VoIP registration, and releases the number. Provider-side records the provider retains are described in docs/security.md.",
+        "x-phase": "F",
+        "security": [{ "customerBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/AppVersion" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "202": { "description": "Deletion started." },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  }
+}

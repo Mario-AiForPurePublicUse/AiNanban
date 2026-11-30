@@ -8,7 +8,16 @@ private enum AppTab: Hashable {
 struct MainTabView: View {
     let chat: ChatStore
 
+    @Environment(WhatsNewStore.self) private var whatsNew
     @State private var selection: AppTab = .home
+    /// What the sheet shows. The content travels with the presentation, so it is never built empty
+    /// and keeps its content while it closes.
+    @State private var announcement: Announcement?
+
+    private struct Announcement: Identifiable {
+        let id = UUID()
+        let releases: [ReleaseHistory.Release]
+    }
 
     var body: some View {
         TabView(selection: $selection) {
@@ -37,6 +46,16 @@ struct MainTabView: View {
             }
         }
         .tint(Theme.accent)
+        .onAppear {
+            if whatsNew.pending.isEmpty {
+                whatsNew.recordIfNothingPending()
+            } else if announcement == nil {
+                announcement = Announcement(releases: whatsNew.pending)
+            }
+        }
+        .sheet(item: $announcement, onDismiss: { whatsNew.acknowledge() }) { shown in
+            WhatsNewSheet(releases: shown.releases) { announcement = nil }
+        }
     }
 }
 

@@ -213,7 +213,7 @@ private struct ProgressBlock: View {
     }
 }
 
-private struct DetailRow: View {
+struct DetailRow: View {
     let label: String
     let value: String
 

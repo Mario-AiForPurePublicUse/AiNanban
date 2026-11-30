@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "releases": [
+    {
+      "version": "0.4.0",
+      "build": 4,
+      "released": true,
+      "date": "2026-11-29",
+      "title": "About AiNanBan and release history",
+      "summary": "Settings has a new About screen with your version, the state of the on-device model, support details and every earlier release, and the app tells you what changed after an update.",
+      "features": [
+        "About AiNanBan in Settings shows the installed version and build, the release date where one is recorded, whether the on-device model is installed and which version, legal and licence information, and how to reach support.",
+        "What's New & Version History lists every release, newest first, with the latest one open. Expand all and Collapse all are at the top, and it works offline.",
+        "After an update, a What's New sheet shows what changed since the version you had before. It appears once and can be dismissed."
+      ],
+      "limitations": [
+        "Secretary preferences and the Restricted, Balanced and Proactive modes are saved but not applied yet, because the assistant cannot take actions for you yet.",
+        "Voice conversation and phone call handling are not available.",
+        "The on-device model has not been verified on a physical iPhone yet, so answer speed and quality are not measured.",
+        "Accounts exist only on this iPhone: there is no cloud sign-in and no password recovery.",
+        "The privacy policy and terms of use are not published yet."
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "build": 3,
+      "released": false,
+      "includedIn": "0.4.0",
+      "title": "Settings that work",
+      "summary": "Every screen in Settings now does something real, and the freeze when opening Settings is fixed.",
+      "features": [
+        "My profile: photo, names, phone, occupation and organization, language, time zone and working hours.",
+        "Security: Face ID, a choice of when the app locks again, hiding content in the app switcher, changing your password and signing out.",
+        "Privacy and data: export everything the app holds as one file, clear the conversation, delete all memory, or delete the account.",
+        "Notifications: an optional daily briefing reminder at a time you choose, with no personal details on the lock screen.",
+        "Help and support: report a bug, request a feature, ask a question or share feedback. The app prepares an email to support with a reference number, and nothing is sent until you press Send.",
+        "Legal and licences: the model notice and the licence text of every open-source component.",
+        "Secretary preferences: the Restricted, Balanced and Proactive modes and a master switch.",
+        "Connectors are grouped by provider, and Calendar and Reminders show when they were last updated."
+      ],
+      "improvements": [
+        "Settings is reorganised, with My profile at the top.",
+        "Text fields in Profile and Assistant save when you finish editing instead of on every keystroke.",
+        "Saved settings stay readable after an update adds new options."
+      ],
+      "fixes": [
+        "Opening Settings and then Assistant no longer freezes the app. If the iPhone's speech service is slow, the screen stays usable, says so and offers Try again.",
+        "A saved file that cannot be read is now set aside instead of being overwritten, so an update cannot wipe your data."
+      ],
+      "security": [
+        "Changing your password checks the current one first and counts towards the sign-in attempt limit.",
+        "The exported data never includes your password, sign-in session or Face ID setting."
+      ],
+      "limitations": [
+        "Secretary preferences and authority modes are saved but not applied yet.",
+        "Support requests go through your Mail app. There is no automatic confirmation or in-app status.",
+        "The privacy policy and terms of use are not published yet.",
+        "Gmail, Google Calendar, Outlook and Files are listed as unavailable until sign-in services exist."
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "build": 2,
+      "released": true,
+      "date": "2026-11-27",
+      "title": "On-device intelligence",
+      "summary": "The assistant now runs a language model inside the app instead of relying on another app, and onboarding and security were extended around it.",
+      "features": [
+        "On-device chat: a language model that runs on your iPhone answers your messages. You can stop an answer at any moment.",
+        "Automatic model installation: the app checks that your iPhone has enough memory and storage, shows the download size once, and installs after you agree. The download waits for Wi-Fi unless you allow mobile data, resumes after interruptions and is verified before use.",
+        "Local Intelligence in Settings: status, model version, storage used, a test, repair, reinstall, update and remove.",
+        "Your memory notes that are relevant to a question are used to answer it, and only on the iPhone.",
+        "A new onboarding step, Give me a brain, and download progress on Home."
+      ],
+      "improvements": [
+        "Steps in onboarding, account creation, sign-in and Home now move with a short animation. Reduce Motion turns the movement into a fade.",
+        "Chat shows a Stop button while answering and explains why when the model is not ready.",
+        "A temporary app icon in light, dark and tinted styles."
+      ],
+      "fixes": [
+        "A failed answer no longer leaves the chat stuck on replying."
+      ],
+      "security": [
+        "Wrong passwords are limited: five tries, then a wait that doubles up to 15 minutes. This also applies when confirming account deletion.",
+        "With Face ID on, the app locks again after you have been away for a minute.",
+        "A privacy shield hides the app's content in the app switcher.",
+        "The model download uses encrypted connections only, sends no cookies or identity, and every file is checked against a fingerprint built into the app."
+      ],
+      "compatibility": [
+        "Chat no longer uses the Locally AI app. The Shortcuts hand-off and the ainanban link are removed.",
+        "Onboarding has seven steps instead of six, so a half-finished onboarding from 0.1.0 resumes at a different step.",
+        "The model is stored outside your account data, so signing out or deleting the account does not download it again."
+      ],
+      "limitations": [
+        "The on-device model has not been verified on a physical iPhone yet.",
+        "There is no cloud account, and the assistant cannot take actions for you yet."
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "build": 1,
+      "released": true,
+      "date": "2026-11-27",
+      "title": "First version",
+      "summary": "A personal account, guided setup and a personalised Home screen.",
+      "features": [
+        "A local account with a password and Face ID unlock, sign-out and account deletion.",
+        "Guided setup: assistant name, language, voice and style; about you; Contacts, Calendar and Reminders connections; when and how the assistant should handle requests; finish.",
+        "A personalised Home screen with a greeting, the orb, a secretary status switch and a daily briefing from your real appointments and reminders.",
+        "Settings for every setup choice, and personal memory you can add, edit and delete.",
+        "Text chat through the Locally AI app."
+      ],
+      "limitations": [
+        "The assistant cannot take actions for you yet."
+      ]
+    }
+  ]
+}

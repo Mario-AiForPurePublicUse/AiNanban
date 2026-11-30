@@ -19,6 +19,8 @@ struct TodayDigest: Equatable {
 @MainActor @Observable
 final class DigestStore {
     private(set) var digest = TodayDigest()
+    /// When the briefing was last rebuilt from Calendar and Reminders.
+    private(set) var lastRefresh: Date?
 
     func refresh(connectors: ConnectorStore) async {
         var next = TodayDigest()
@@ -54,6 +56,7 @@ final class DigestStore {
         }
 
         digest = next
+        lastRefresh = .now
     }
 
     private struct DueReminder: Sendable {

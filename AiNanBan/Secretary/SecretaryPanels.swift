@@ -97,8 +97,34 @@ struct SecretaryBoundariesPanel: View {
 struct SecretaryPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
+            SecretaryAuthorityCard()
             SecretaryTimingPanel()
             SecretaryBoundariesPanel()
+        }
+    }
+}
+
+/// How much the secretary may do on its own, and the master switch.
+struct SecretaryAuthorityCard: View {
+    @Environment(SecretaryStore.self) private var secretary
+
+    var body: some View {
+        @Bindable var secretary = secretary
+
+        SetupCard(
+            title: "How much may I do on my own?",
+            footer: "Moving or cancelling an appointment you already have always needs your approval. These choices are saved now and apply once I can act for you, which isn't built yet."
+        ) {
+            ToggleRow(
+                title: "Let me help",
+                subtitle: "Switch off to pause everything I do on my own.",
+                isOn: $secretary.value.isActive.animation(.smooth)
+            )
+            ForEach(AuthorityMode.allCases) { mode in
+                OptionRow(title: mode.title, subtitle: mode.summary, isSelected: secretary.value.authority == mode) {
+                    secretary.value.authority = mode
+                }
+            }
         }
     }
 }

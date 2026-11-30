@@ -1,48 +1,153 @@
 # Changelog
 
-All notable changes to AiNanBan, newest first. Versions follow [semantic versioning](https://semver.org): while the major version is 0, a minor bump adds or changes features and a patch bump fixes defects. The version is `MARKETING_VERSION` in the Xcode project; `CURRENT_PROJECT_VERSION` is the build number.
+All notable changes to AiNanBan, newest first. Versions follow [semantic versioning](https://semver.org): while the major version is 0, a minor bump adds or changes features (and may change behaviour, which is listed under Compatibility Changes) and a patch bump fixes defects. Every version has a build number that only ever increases.
 
-## Unreleased
+This file is generated from `release/releases.json` by `scripts/release.py`. Edit that file, run `python3 scripts/release.py sync`, and see [docs/release-management.md](docs/release-management.md). A version is "unreleased" until its git tag exists; the same text is bundled in the app under Settings → About AiNanBan.
 
-### Changed
-- README rewritten to the usual app-repository layout: overview, features, honest project status, how it works, privacy and security, requirements, setup, structure, testing, documentation index, roadmap, versioning, support and acknowledgments, with four screenshots in `docs/images`.
+## Compatibility
+
+| | Version |
+| --- | --- |
+| Minimum iOS | 18.0 |
+| Telephone call state machine specification | 0.1.0 |
+| Backend API contract | 0.1.0 |
+
+## 0.4.0 (build 4), 2026-11-29
+
+**About AiNanBan and release history.** Settings has a new About screen with your version, the state of the on-device model, support details and every earlier release, and the app tells you what changed after an update.
+
+### New Features
+
+- About AiNanBan in Settings shows the installed version and build, the release date where one is recorded, whether the on-device model is installed and which version, legal and licence information, and how to reach support.
+- What's New & Version History lists every release, newest first, with the latest one open. Expand all and Collapse all are at the top, and it works offline.
+- After an update, a What's New sheet shows what changed since the version you had before. It appears once and can be dismissed.
+
+### Known Limitations
+
+- Secretary preferences and the Restricted, Balanced and Proactive modes are saved but not applied yet, because the assistant cannot take actions for you yet.
+- Voice conversation and phone call handling are not available.
+- The on-device model has not been verified on a physical iPhone yet, so answer speed and quality are not measured.
+- Accounts exist only on this iPhone: there is no cloud sign-in and no password recovery.
+- The privacy policy and terms of use are not published yet.
+
+### Engineering notes
+
+- Release management: `release/releases.json` is the only hand-edited release record. `scripts/release.py` validates it and generates the bundled in-app history, `CHANGELOG.md`, the Xcode marketing version and build number, and the README version strings. `scripts/test_release.py` (39 tests, independent of the current version and release state) proves each check fails when it should, and `release.py check --tags` rejects a tag that points at a commit whose Xcode version is not the tagged version, `BundledReleaseHistoryTests` compares the installed app with the bundled history, and `scripts/hooks/pre-commit` runs the checks before every commit. Enable the hook once per clone with `git config core.hooksPath scripts/hooks`.
+- Telephone foundation (milestone A, nothing live): the call state machine is specified once as data in `telephony/spec/call-state-machine.json` (13 states, 14 events, guards, effects, invariants). `telephony/gateway/call_machine.py` is a standard-library reference implementation; `simulator.py` is a simulated provider with 17 scripted scenarios and a perturbation function that duplicates, delays and drops events. 33 Python tests, including thousands of randomized event streams checked against the invariants; planting violations in a copy of the specification made them fail. No telephone provider is contacted, no account or number exists, and these results are simulated, not evidence of real-world behaviour. There are deliberately no Swift call-record types: the app consumes call records only from milestone F.
+- Draft backend contract: `docs/api/openapi.json` (OpenAPI 3.1, version 0.1.0) with `x-phase` and `x-verification` markers; `test_contract.py` checks its references, authentication rules, idempotency keys and that its state lists equal the specification.
+- On-device engine: with the Metal Toolchain installed (build 27B47) the whole project, including `MLXInferenceEngine` and every MLX package, builds for iOS with no errors and produces the 4.7 MB shader library. Inference has still not run on a device.
+- Documentation: `docs/architecture.md`, `docs/adr/` (seven decision records), `docs/telephony.md`, `docs/api/README.md`, `docs/testing.md`, `docs/release-management.md`, `docs/phase-b-requirements.md`, and a documentation index; `docs/security.md` gained a telephone threat model, permission model, credential, retention, recording and disclosure sections; the audit is now a per-finding status register.
+- `SettingsPreferences.lastAnnouncedVersion` records which version's changes the customer was shown. A What's New sheet that rendered blank (it was built before its content existed) was fixed by presenting it with `sheet(item:)`.
+
+## 0.3.0 (build 3), not released on its own; included in 0.4.0
+
+**Settings that work.** Every screen in Settings now does something real, and the freeze when opening Settings is fixed.
+
+### New Features
+
+- My profile: photo, names, phone, occupation and organization, language, time zone and working hours.
+- Security: Face ID, a choice of when the app locks again, hiding content in the app switcher, changing your password and signing out.
+- Privacy and data: export everything the app holds as one file, clear the conversation, delete all memory, or delete the account.
+- Notifications: an optional daily briefing reminder at a time you choose, with no personal details on the lock screen.
+- Help and support: report a bug, request a feature, ask a question or share feedback. The app prepares an email to support with a reference number, and nothing is sent until you press Send.
+- Legal and licences: the model notice and the licence text of every open-source component.
+- Secretary preferences: the Restricted, Balanced and Proactive modes and a master switch.
+- Connectors are grouped by provider, and Calendar and Reminders show when they were last updated.
+
+### Improvements
+
+- Settings is reorganised, with My profile at the top.
+- Text fields in Profile and Assistant save when you finish editing instead of on every keystroke.
+- Saved settings stay readable after an update adds new options.
+
+### Bug Fixes
+
+- Opening Settings and then Assistant no longer freezes the app. If the iPhone's speech service is slow, the screen stays usable, says so and offers Try again.
+- A saved file that cannot be read is now set aside instead of being overwritten, so an update cannot wipe your data.
+
+### Security Updates
+
+- Changing your password checks the current one first and counts towards the sign-in attempt limit.
+- The exported data never includes your password, sign-in session or Face ID setting.
+
+### Known Limitations
+
+- Secretary preferences and authority modes are saved but not applied yet.
+- Support requests go through your Mail app. There is no automatic confirmation or in-app status.
+- The privacy policy and terms of use are not published yet.
+- Gmail, Google Calendar, Outlook and Files are listed as unavailable until sign-in services exist.
+
+### Engineering notes
+
+- Settings → Assistant froze because the speech voice list was requested on the main thread; a stack sample showed the main thread parked on a semaphore inside the speech service. The voice lookups now run on a background queue with a 3-second deadline (`Unblocked`).
+- `PersistedValue` moves an unreadable file to `<name>.json.unreadable-<time>` and refuses to write if it cannot; `UserProfile`, `SecretaryPreferences` and `SettingsPreferences` decode with tolerant `init(from:)`.
+- 46 new tests (125 in total): the freeze, unreadable-file safety, every new setting's logic, bundled licence files.
+- `README.md` rewritten to the app-repository layout with four screenshots; `docs/audit.md` added (production-readiness audit of 0.2.0).
 
 ## 0.2.0 (build 2), 2026-11-27
 
-On-device intelligence replaces the Locally AI hand-off, and the onboarding and security layers were extended around it.
+**On-device intelligence.** The assistant now runs a language model inside the app instead of relying on another app, and onboarding and security were extended around it.
 
-### Added
-- **On-device language model.** `MLXInferenceEngine` runs `mlx-community/gemma-3-1b-it-qat-4bit` inside the app with MLX Swift LM. Streaming answers, stop at any moment, conversation context, one loaded model reused between requests, a bounded GPU buffer cache, unload on a system memory warning. Behind an `InferenceEngine` protocol so the model or framework can change in one file.
-- **Automatic model installation.** `ModelSelector` checks memory and free storage and picks the approved model; the owner confirms the download size once. `ModelDownloader` fetches a pinned commit over HTTPS with HTTP Range resume, automatic retries for transient failures, and a wait for Wi-Fi (mobile data only on request). Every file is verified against a SHA-256 built into the app before it is used, and a test inference must succeed before the assistant is marked ready.
-- **Onboarding step "Give me a brain"** (step 6 of 7) and **Settings → Local Intelligence**: status, model version, storage used, run a test, repair (re-hashes files, replaces only damaged ones), reinstall, update, remove. Home shows download progress while it runs.
-- **Memory retrieval and prompts.** Only the notes that share words with the current message are sent to the model; the system prompt states what the assistant cannot do yet.
-- **Structured tool requests.** `ToolRegistry` finds `<tool_call>` JSON in model output and validates tool name, arguments, types, ranges and call count. Nothing executes: validated requests are proposals for a permission engine that does not exist yet.
-- **Animated steps.** The old step slides out and fades (0.18 s), then the orb, title, subtitle and content rise in one after another. The progress segments fill, the back chevron fades in, and the buttons stay still. Applied to onboarding, the create-account pages, welcome and sign-in, and Home. Reduce Motion becomes a cross-fade. Soft haptic per step, success haptic on finishing.
-- **Security.** Password attempts are limited (5 wrong, then 30 s, doubling to 15 min, kept in the Keychain), including the password check before deleting an account. With Face ID on, the app locks again after 60 s away. A privacy shield covers the app switcher. Downloads refuse non-HTTPS redirects, keep no cookies or credentials, and reject file names that escape the model folder. See [docs/security.md](docs/security.md).
-- **Unit tests** (79): catalog and selector, resumable download, hash mismatch, redirects, storage, install pipeline against a fake engine, chat streaming and stop, retrieval, prompts, tool validation, attempt limiting, re-lock rules.
-- Temporary app icon (orb, light, dark and tinted).
-- `CHANGELOG.md`, [docs/local-intelligence.md](docs/local-intelligence.md), [docs/security.md](docs/security.md), [docs/roadmap.md](docs/roadmap.md).
+### New Features
 
-### Changed
-- The model and its install state live in `Application Support/AiNanBanDevice`, outside customer data, so signing out, deleting an account or switching accounts never re-downloads the model. They are excluded from backups.
-- Chat shows a Stop button while answering, keeps a stopped answer in context, and shows the real reason when the model is not ready.
-- Onboarding has seven steps (was six); the saved step number of a half-finished onboarding from 0.1.0 maps to a different step.
+- On-device chat: a language model that runs on your iPhone answers your messages. You can stop an answer at any moment.
+- Automatic model installation: the app checks that your iPhone has enough memory and storage, shows the download size once, and installs after you agree. The download waits for Wi-Fi unless you allow mobile data, resumes after interruptions and is verified before use.
+- Local Intelligence in Settings: status, model version, storage used, a test, repair, reinstall, update and remove.
+- Your memory notes that are relevant to a question are used to answer it, and only on the iPhone.
+- A new onboarding step, Give me a brain, and download progress on Home.
 
-### Removed
-- The Locally AI Shortcuts hand-off (`LocallyAIDriver`, `ModelDriver`) and the `ainanban://` callback URL scheme.
+### Improvements
 
-### Fixed
-- A failed answer left the chat permanently "replying", so nothing more could be sent.
+- Steps in onboarding, account creation, sign-in and Home now move with a short animation. Reduce Motion turns the movement into a fade.
+- Chat shows a Stop button while answering and explains why when the model is not ready.
+- A temporary app icon in light, dark and tinted styles.
 
-### Known limits
-- Real inference has not been run: the Metal Toolchain could not be installed on the development Mac, so the MLX target has not been compiled or run. The unit tests cover everything else with a fake engine. First run on a physical iPhone is the next step.
-- No cloud account, permission engine, Activity Center or connector beyond Apple Contacts, Calendar and Reminders exists yet. See [docs/roadmap.md](docs/roadmap.md).
+### Bug Fixes
 
-## 0.1.0, 2026-11-27
+- A failed answer no longer leaves the chat stuck on replying.
 
-- Local account (PBKDF2-HMAC-SHA256 hash and session in the Keychain), Face ID unlock on launch, sign-out, delete account.
-- Conversational, resumable onboarding: assistant name, language, voice and style; about you; Contacts, Calendar and Reminders connections; secretary timing and boundaries; finish.
-- Personalised Home: greeting, orb, secretary status switch, daily briefing from real appointments and reminders, empty recent-activity state.
-- Settings for every onboarding choice; personal memory you can add, edit and delete.
-- Text chat through the Locally AI app using a Shortcuts x-callback hand-off.
-- Initial repository.
+### Security Updates
+
+- Wrong passwords are limited: five tries, then a wait that doubles up to 15 minutes. This also applies when confirming account deletion.
+- With Face ID on, the app locks again after you have been away for a minute.
+- A privacy shield hides the app's content in the app switcher.
+- The model download uses encrypted connections only, sends no cookies or identity, and every file is checked against a fingerprint built into the app.
+
+### Compatibility Changes
+
+- Chat no longer uses the Locally AI app. The Shortcuts hand-off and the ainanban link are removed.
+- Onboarding has seven steps instead of six, so a half-finished onboarding from 0.1.0 resumes at a different step.
+- The model is stored outside your account data, so signing out or deleting the account does not download it again.
+
+### Known Limitations
+
+- The on-device model has not been verified on a physical iPhone yet.
+- There is no cloud account, and the assistant cannot take actions for you yet.
+
+### Engineering notes
+
+- `MLXInferenceEngine` runs `mlx-community/gemma-3-1b-it-qat-4bit` through MLX Swift LM behind the `InferenceEngine` protocol; one loaded model is reused, the GPU buffer cache is bounded, and the model is unloaded on a memory warning.
+- `ModelDownloader` fetches a pinned Hugging Face commit with HTTP Range resume, retries transient failures and verifies SHA-256 per file; `ModelStorage` keeps files in `Application Support/AiNanBanDevice`, excluded from backups.
+- `ToolRegistry` validates `<tool_call>` JSON from model output; nothing executes.
+- 79 unit tests at this version. Removed `LocallyAIDriver`, `ModelDriver` and the `ainanban://` URL scheme.
+
+## 0.1.0 (build 1), 2026-11-27
+
+**First version.** A personal account, guided setup and a personalised Home screen.
+
+### New Features
+
+- A local account with a password and Face ID unlock, sign-out and account deletion.
+- Guided setup: assistant name, language, voice and style; about you; Contacts, Calendar and Reminders connections; when and how the assistant should handle requests; finish.
+- A personalised Home screen with a greeting, the orb, a secretary status switch and a daily briefing from your real appointments and reminders.
+- Settings for every setup choice, and personal memory you can add, edit and delete.
+- Text chat through the Locally AI app.
+
+### Known Limitations
+
+- The assistant cannot take actions for you yet.
+
+### Engineering notes
+
+- Password stored as PBKDF2-HMAC-SHA256 with a per-account salt in the Keychain; resumable onboarding persisted as JSON under `Application Support/AiNanBan`.
+- Chat used a Shortcuts x-callback hand-off to Locally AI (removed in 0.2.0).

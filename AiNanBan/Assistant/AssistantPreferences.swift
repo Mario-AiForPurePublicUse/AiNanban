@@ -88,7 +88,27 @@ struct VoiceOption: Identifiable, Hashable {
 
 /// The system text-to-speech voices installed for a language.
 enum VoiceCatalog {
-    static func voices(forLanguage code: String) -> [VoiceOption] {
+    enum Result: Equatable, Sendable {
+        case loaded([VoiceOption])
+        /// The system did not answer in time. The reason is shown to the owner as it is.
+        case unavailable(String)
+    }
+
+    /// Lists the voices without ever blocking the caller. The system call waits on a speech
+    /// service, and when that service is slow or stuck it would otherwise freeze the screen.
+    static func load(
+        forLanguage code: String,
+        timeout: TimeInterval = 3,
+        provider: @escaping @Sendable (String) -> [VoiceOption] = VoiceCatalog.systemVoices(forLanguage:)
+    ) async -> Result {
+        guard let voices = await Unblocked.run(timeout: timeout, { provider(code) }) else {
+            return .unavailable("The system's voice service did not answer within \(Int(timeout)) seconds.")
+        }
+        return .loaded(voices)
+    }
+
+    /// Blocking. Call only through `load`.
+    static func systemVoices(forLanguage code: String) -> [VoiceOption] {
         let language = Locale(identifier: code).language.languageCode?.identifier
         return AVSpeechSynthesisVoice.speechVoices()
             .filter { Locale(identifier: $0.language).language.languageCode?.identifier == language }
@@ -107,19 +127,35 @@ enum VoiceCatalog {
 }
 
 /// Plays a short sample so the owner can hear a voice. Uses the system synthesizer only.
+/// Looking a voice up also talks to the speech service, so it happens off the main thread
+/// and gives up after a few seconds instead of freezing the screen.
 @MainActor
 final class VoicePreviewer {
-    private let synthesizer = AVSpeechSynthesizer()
+    private var synthesizer: AVSpeechSynthesizer?
 
-    func speak(_ text: String, voiceIdentifier: String?, languageCode: String) {
+    private struct ResolvedVoice: @unchecked Sendable {
+        let voice: AVSpeechSynthesisVoice?
+    }
+
+    /// Returns a reason if nothing could be played, nil when speech has started.
+    func speak(_ text: String, voiceIdentifier: String?, languageCode: String, timeout: TimeInterval = 3) async -> String? {
+        let resolved = await Unblocked.run(timeout: timeout) {
+            ResolvedVoice(voice: voiceIdentifier.flatMap(AVSpeechSynthesisVoice.init(identifier:))
+                ?? AVSpeechSynthesisVoice(language: languageCode))
+        }
+        guard let resolved else {
+            return "The system's voice service did not answer within \(Int(timeout)) seconds, so there is nothing to play."
+        }
+        let synthesizer = synthesizer ?? AVSpeechSynthesizer()
+        self.synthesizer = synthesizer
         synthesizer.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voiceIdentifier.flatMap(AVSpeechSynthesisVoice.init(identifier:))
-            ?? AVSpeechSynthesisVoice(language: languageCode)
+        utterance.voice = resolved.voice
         synthesizer.speak(utterance)
+        return nil
     }
 
     func stop() {
-        synthesizer.stopSpeaking(at: .immediate)
+        synthesizer?.stopSpeaking(at: .immediate)
     }
 }

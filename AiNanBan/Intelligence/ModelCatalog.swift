@@ -68,8 +68,8 @@ enum ModelCatalog {
         minimumMemoryBytes: 3_000_000_000,
         license: ModelLicense(
             name: "Gemma Terms of Use",
-            termsURL: URL(string: "https://ai.google.dev/gemma/terms")!,
-            usePolicyURL: URL(string: "https://ai.google.dev/gemma/prohibited_use_policy")!
+            termsURL: URL(string: "https://gemma.ai/resources/terms/")!,
+            usePolicyURL: URL(string: "https://gemma.ai/resources/prohibited-use/")!
         )
     )
 }

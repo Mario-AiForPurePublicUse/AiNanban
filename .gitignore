@@ -4,3 +4,11 @@ DerivedData/
 build/
 *.xcuserstate
 .env
+
+# Telephone gateway environment files: only the template is committed
+telephony/.env*
+!telephony/.env.example
+
+# Python bytecode from the release and telephone test suites
+__pycache__/
+*.pyc

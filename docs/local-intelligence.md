@@ -54,23 +54,54 @@ Every failure carries the stage it happened in, the underlying code (URL error d
 
 The model proposes; native code decides. `ToolRegistry` renders available tools into the prompt and parses `<tool_call>{"tool": ..., "arguments": {...}}</tool_call>` out of the reply. A request is rejected, with the reason, if the JSON is malformed, the tool or an argument is unknown, a required argument is missing, a value has the wrong type, range, length or date format, or there are more than three calls. The chat does not advertise any tools yet because none can be executed: execution needs the permission engine, which is not built. Whether a 1B model can produce valid calls reliably has not been measured; grammar-constrained generation (`MLXGuidedGeneration`) is the fallback to evaluate.
 
+## Recorded versions
+
+| | |
+| --- | --- |
+| Model | `mlx-community/gemma-3-1b-it-qat-4bit`, 4-bit quantization-aware-trained, commit `15fed4eafb456c6fcb2a1165f19ac609670ed14b` |
+| Approved file hashes | SHA-256 of every file in `ModelCatalog.swift` (`model.safetensors` is `b6010f6b…e39c837`); a file is used only after its hash matches |
+| MLX Swift | 0.33.0 |
+| MLX Swift LM | 3.33.0 |
+| swift-transformers | 1.4.0 |
+| Other resolved packages | swift-huggingface 1.0.1, swift-jinja 3.2.1, swift-numerics 1.1.1, swift-collections 1.7.6, swift-crypto 4.5.2, swift-asn1 1.7.5, swift-syntax 603.0.2, yyjson 0.13.0, EventSource 1.6.1 |
+| Metal Toolchain (development Mac) | 27B47, status installed |
+
+A change to any row is a new approved configuration: update the catalog, the hashes and this table together.
+
+## Device requirements
+
+At least 3 GB of device memory (an estimate, not a measurement) and about 960 MB of free storage. `ModelSelector` chooses the model and reports "unsupported" with the reason when neither is met. A real floor can only be set by measuring on the oldest supported iPhone.
+
 ## Verified and not verified
 
 | | Status |
 | --- | --- |
-| Catalog invariants, device selection, storage, resumable download, retries, redirects, hash mismatch, install pipeline, restart recovery, repair, chat streaming and stop, retrieval, prompts, tool validation | Verified by 79 unit tests with a fake engine (iPhone 17 simulator) |
+| Catalog invariants, device selection, storage, resumable download, retries, redirects, hash mismatch, install pipeline, restart recovery, repair, chat streaming and stop, retrieval, prompts, tool validation | Verified by unit tests with a fake engine (iPhone 17 simulator) |
+| The real MLX engine **compiles** for iOS | **Verified 2026-11-29.** With the Metal Toolchain installed, the whole project, including `MLXInferenceEngine` and every MLX package, builds for a generic iOS device with no errors, and the MLX shader library (`default.metallib`, 4.7 MB) is produced and bundled. This is a build result, not a run |
 | Real download from `huggingface.co`, with the real CDN and redirects | Not run. The development Mac's network is flagged metered, which the app (correctly) waits on |
-| Loading `gemma-3-1b-it-qat-4bit` and generating text with MLX | **Not run.** The Metal Toolchain would not install on the development Mac (`xcodebuild -downloadComponent metaltoolchain` stalls because macOS refuses large downloads on a metered or Low Data Mode network), so the MLX packages have never been compiled in this project. API use was checked against the 3.33.0 sources, and the loader is called through `LLMModelFactory` directly because the generic loader finds the factory by class name at runtime |
-| Latency, memory, battery, thermals, cancellation latency, offline operation, restart recovery of a real install | Not measured. Needs a physical iPhone (a paired iPhone 17 was available but the build is blocked as above) |
+| Loading `gemma-3-1b-it-qat-4bit` and generating text with MLX | **Not run on any device.** API use was checked against the 3.33.0 sources, and the loader is called through `LLMModelFactory` directly because the generic loader finds the factory by class name at runtime |
+| Latency, memory, battery, thermals, cancellation latency, offline operation, restart recovery of a real install | Not measured. Needs a physical iPhone (a paired iPhone 17 is available; the build needs the owner's signing team) |
+
+Until a device run exists, no answer quality, speed or memory figure should be quoted for this model.
 
 ### First run on a physical iPhone
 
-1. Install the Metal Toolchain on a normal Wi-Fi network (see README).
-2. Build and run on the iPhone with a development team selected. Do a clean build once so the MLX shaders compile.
+1. The Metal Toolchain is installed on the development Mac (`xcodebuild -showComponent metalToolchain` shows `Status: installed`).
+2. Open the project in Xcode, select the iPhone and your development team under Signing & Capabilities, and run. Do a clean build once so the MLX shaders compile.
 3. Finish onboarding to the model step and agree to the download; watch Settings → Local Intelligence reach "Ready" and note the figures it shows (first words, tokens per second, memory).
 4. Ask a few questions, tap Stop mid-answer and ask again, then switch on Airplane Mode and repeat.
 5. Kill the app during the download and relaunch: it should resume from the saved bytes.
 6. Record latency, peak memory (Xcode memory gauge), and battery and thermal state over a ten-minute conversation. If memory is tight, consider the `com.apple.developer.kernel.increased-memory-limit` entitlement or a smaller model.
+
+Record the results in [testing.md](testing.md).
+
+## Evaluation suite (not built)
+
+The brief calls for a reproducible suite of secretary-related requests. It does not exist yet (audit finding E4). It should be a fixed prompt set with a scoring rubric covering answer quality, instruction following, structured tool-call validity, language coverage, latency and refusal behaviour, run on a device against each candidate model and recorded with the model version, quantization and runtime versions above. Telephone Intelligence needs its own set, run with synthetic data.
+
+## Performance benchmarks
+
+None. The app measures time to first words, tokens per second and memory after each test inference, but no run has happened on a device.
 
 ## Distribution for production
 

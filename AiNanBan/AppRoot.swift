@@ -36,7 +36,7 @@ struct AppRoot: View {
                 }
             }
 
-            if scenePhase != .active, services.auth.phase != .signedOut {
+            if scenePhase != .active, services.auth.phase != .signedOut, services.settings.value.hidesContentInAppSwitcher {
                 PrivacyShield()
                     .transition(.opacity)
             }
@@ -50,7 +50,9 @@ struct AppRoot: View {
             case .background:
                 leftAt = .now
             case .active:
-                if let leftAt { services.auth.lockIfAway(for: Date.now.timeIntervalSince(leftAt)) }
+                if let leftAt {
+                    services.auth.lockIfAway(for: Date.now.timeIntervalSince(leftAt), after: services.settings.value.autoLock.seconds)
+                }
                 leftAt = nil
             default:
                 break

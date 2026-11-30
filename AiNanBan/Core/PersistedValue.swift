@@ -40,6 +40,8 @@ final class PersistedValue<Value: Codable & Equatable> {
     @ObservationIgnored private let fileName: String
     @ObservationIgnored private let defaultValue: Value
     @ObservationIgnored private var isErasing = false
+    /// Set when an unreadable file could not be moved aside; saving would destroy it.
+    @ObservationIgnored private var writesBlocked = false
     @ObservationIgnored private static var logger: Logger { Logger(subsystem: "com.ainanban.AiNanBan", category: "storage") }
 
     init(fileName: String, defaultValue: Value, directory: URL = LocalStorage.directory) {
@@ -54,7 +56,16 @@ final class PersistedValue<Value: Codable & Equatable> {
             do {
                 loaded = try JSONDecoder().decode(Value.self, from: Data(contentsOf: url))
             } catch {
-                failure = "Could not read \(fileName): \(error.localizedDescription)"
+                // Never let the default value overwrite a file that merely failed to decode: it may be
+                // the owner's data in a format this version cannot read. Set it aside instead.
+                let reason = error.localizedDescription
+                do {
+                    let kept = try Self.setAside(url)
+                    failure = "Could not read \(fileName): \(reason). The unreadable file was kept as \(kept)."
+                } catch {
+                    writesBlocked = true
+                    failure = "Could not read \(fileName): \(reason). It could not be set aside (\(error.localizedDescription)), so nothing will be saved over it."
+                }
             }
         }
         value = loaded
@@ -72,8 +83,16 @@ final class PersistedValue<Value: Codable & Equatable> {
         }
     }
 
+    /// Moves an unreadable file next to itself under a new name and returns that name.
+    nonisolated private static func setAside(_ url: URL) throws -> String {
+        let stamp = ISO8601DateFormatter().string(from: .now).replacingOccurrences(of: ":", with: "-")
+        let target = url.deletingLastPathComponent().appending(path: "\(url.lastPathComponent).unreadable-\(stamp)")
+        try FileManager.default.moveItem(at: url, to: target)
+        return target.lastPathComponent
+    }
+
     private func save() {
-        guard !isErasing else { return }
+        guard !isErasing, !writesBlocked else { return }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(value)

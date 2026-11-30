@@ -170,7 +170,7 @@ struct OnboardingFlow: View {
         switch onboarding.step {
         case .assistant: AssistantPanel()
         case .aboutYou: AboutYouPanel()
-        case .connectors: ConnectorsPanel()
+        case .connectors: ConnectorsPanel(showsUnavailable: false)
         case .timing: SecretaryTimingPanel()
         case .boundaries: SecretaryBoundariesPanel()
         case .intelligence: IntelligencePanel()
