@@ -14,6 +14,8 @@ struct DataExport: Encodable {
     let connectedServices: [String]
     let settings: SettingsPreferences
     let supportRequests: [SupportRequest]
+    /// The saved conversations, as the owner can read them in the app. Audio is never kept, so none is exported.
+    var conversations: [Conversation] = []
 
     struct Account: Encodable {
         let signInEmail: String?

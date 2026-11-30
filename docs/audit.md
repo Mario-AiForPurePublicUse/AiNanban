@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Product** | AiNanBan (working name), iPhone personal AI secretary |
-| **Version audited** | 0.2.0 (build 2), commit `d8de1b0` on `main`, 2026-11-28. The register below is kept current: last updated at **0.4.0 (build 4), 2026-11-29**. Sections 1 to 14 are the original audit, unchanged; section 15 records 0.3.0 and section 16 records 0.4.0 |
+| **Version audited** | 0.2.0 (build 2), commit `d8de1b0` on `main`, 2026-11-28. The register below is kept current: last updated at **0.5.0 (build 5), 2026-11-29**. Sections 1 to 14 are the original audit, unchanged; sections 15 to 17 record 0.3.0, 0.4.0 and 0.5.0 |
 | **Question** | What stands between the app as it is today and a public App Store release, and what do mainstream apps have that this one does not? |
 | **Verdict** | **Not ready for public production.** It is ready for an internal build and, once real inference is verified on a phone, a small closed TestFlight of the onboarding and chat. |
 
@@ -18,40 +18,40 @@ One row per finding. The register is updated with every version; the narrative s
 | | Blocker | High | Medium | Low | Total |
 | --- | --- | --- | --- | --- | --- |
 | Original audit (0.2.0) | 12 | 23 | 21 | 5 | 61 |
-| Now (0.4.0), including N1 found after the audit | 11 | 25 | 21 | 5 | 62 |
+| Now (0.5.0), including N1 to N4 found after the audit | 10 | 29 | 21 | 5 | 65 |
 
-By status now: **47 open**, **13 partially implemented**, **2 implemented**, 0 physically verified, 0 production-ready.
+By status now: **39 open**, **20 partially implemented**, **6 implemented**, 0 physically verified, 0 production-ready.
 
-**Launch blockers now (11):** P1, P2, E1, L1, L2, L3, L4, I1, I2, R1, R2. D1 was a blocker and is now High: unreadable data is set aside instead of lost, but there are still no migrations. E1, L3 and R2 are blockers that are partially addressed, not resolved.
+**Launch blockers now (10):** P1, E1, L1, L2, L3, L4, I1, I2, R1, R2. P2 (no permission engine) was a blocker and is now High: the engine exists and is unit-tested but has not run against a real calendar. D1 was a blocker and is now High. P1, E1, L2, L3, L4 and R2 are blockers that are partially addressed, not resolved.
 
 **Verdict:** not ready for public production, as in the original audit.
 
 | ID | Finding | Severity | Status | Version | Implementation evidence | Test evidence | Remaining |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| P1 | Placeholder tabs ship in the UI | Blocker | Open | — | `MainTabView.swift` still shows Calls and Schedule placeholders | — | Remove or build them; milestone F replaces Calls |
-| P2 | The assistant cannot act; no permission engine | Blocker | Open | — | Authority modes stored only; `ToolRegistry` validates and executes nothing. Design in `docs/architecture.md` | `ToolRegistryTests` (validation only) | Engine, activity log and first actions (milestone E) |
+| P1 | Placeholder tabs ship in the UI | Blocker | Partially implemented | 0.5.0 | Schedule tab built (`ScheduleScreen`, `ScheduleStore`); the Calls tab is still a placeholder (`MainTabView.swift`) | Checked in the Simulator; the screens have no unit tests | Replace the Calls placeholder (milestone F) |
+| P2 | The assistant cannot act; no permission engine | High (was Blocker) | Implemented | 0.5.0 | `PermissionEngine`, `ActionCenter`, `SecretaryTools`, EventKit and Contacts services, `AvailabilityPlanner`, Activity Center ([permissions.md](permissions.md)) | `PermissionEngineTests`, `ActionCenterTests`, `SecretaryToolTests`, `AvailabilityPlannerTests`; in-memory services only | Run against the real Calendar, Reminders and Contacts on a device; independent review; reversing an action |
 | P3 | No notifications or background execution | High | Partially implemented | 0.3.0 | Daily briefing reminder (`BriefingNotifier`) | `BriefingNotifierTests` | Assistant-initiated notifications, background execution, Keychain accessibility (S2) |
-| P4 | No conversation history | High | Open | — | Chat is memory-only | `ConversationTests` (clearing) | Retention, encrypted storage, delete control |
+| P4 | No conversation history | High | Partially implemented | 0.5.0 | `ConversationStore`: saved history, retention (until deleted, 30 days, 7 days, none), review, delete, included in the export; complete file protection | `ConversationStoreTests`, `ChatConversationTests` | Not run on a device; no search; no separate key beyond iOS file protection |
 | P5 | No system integrations (App Intents, widgets, Siri) | High | Open | — | — | — | Everything |
 | P6 | First-run friction | High | Open | — | — | — | Fewer steps, earlier first conversation |
-| P7 | Memory is minimal | Medium | Open | — | Memory is editable and exportable | — | Provenance, search, confirmed-versus-inferred, non-English retrieval |
+| P7 | Memory is minimal | Medium | Partially implemented | 0.5.0 | Provenance (entered, confirmed, inferred) and source note; versioned `MemoryFile` | `PersistenceMigrationTests`, `MessagingTests` | Search, non-English retrieval, a way to confirm an inferred note |
 | P8 | No data export | Medium | Implemented | 0.3.0 | `DataExporter`, Privacy and data | `DataExportTests` | Simulator only; cloud data will need to be included once it exists |
-| E1 | Real inference never run | Blocker | Partially implemented | 0.4.0 | Metal Toolchain installed; the whole project including `MLXInferenceEngine` builds for iOS and produces `default.metallib` (2026-11-29) | Build result only; no inference test on any device | Run the first-run checklist on a physical iPhone; measure |
+| E1 | Real inference never run | Blocker | Partially implemented | 0.5.0 | Release device build validated (`scripts/validate_build.py`); `InferenceRuntime` means the Simulator never reaches MLX; the Simulator shows a labelled demonstration | `RuntimeSelectionTests`, `test_validate_build.py`; no inference test on any device | Run the first-run checklist and the qualification run on a physical iPhone; measure |
 | E2 | Model may be too small; newer generation exists | High | Open | — | — | — | Evaluate a larger on-device model against a golden set |
 | E3 | No content safety or accuracy disclosure | High | Open | — | — | — | Notice, report control, refusal prompt |
-| E4 | No evaluation harness | High | Open | — | Plan in `docs/local-intelligence.md` | — | Build and run on a device |
+| E4 | No evaluation harness | High | Partially implemented | 0.5.0 | 57 scenarios with expected outcomes, an evaluator that executes nothing and a device-only runner (`AiNanBanTests/Qualification`, [model-qualification.md](model-qualification.md)) | `QualificationTests` (16): the suite only, no model | Never run against the model; no results; telephone intelligence has no set |
 | E5 | Context handling is minimal | Medium | Open | — | — | — | Measure, then decide |
 | E6 | Model delivery depends on Hugging Face | Medium | Open | — | Options written up in `docs/local-intelligence.md` | — | Own hosting or Background Assets |
 | E7 | Download stops when the app is backgrounded | High | Open | — | — | — | Background session or Background Assets |
 | D1 | Silent data loss after a format change | High (was Blocker) | Partially implemented | 0.3.0 | `PersistedValue` sets an unreadable file aside and blocks writes if it cannot | `PersistedValueSafetyTests` | No stored schema version or migrations; the app runs on defaults until one exists |
-| D2 | No schema versioning or migrations | High | Partially implemented | 0.3.0 | Tolerant `init(from:)` for profile, secretary and settings | `SettingsFormatTests`, `WhatsNewStoreTests` | Memory, assistant, onboarding and connector files still strict; no version stored |
-| D3 | A file write on every keystroke | High | Partially implemented | 0.3.0 | `DraftTextInput` commits profile and assistant names on finish | `SettingsTests` | About-you fields and memory entries still write as you type; writes still on the main thread |
+| D2 | No schema versioning or migrations | High | Partially implemented | 0.5.0 | Tolerant decoding for profile, secretary, settings, conversations and the ledgers; `MemoryFile` versioned and reads the old array ([persistence.md](persistence.md)) | `PersistenceMigrationTests`, `SettingsFormatTests` | Assistant, onboarding and connector files still strict; no general migration framework |
+| D3 | A file write on every keystroke | High | Partially implemented | 0.5.0 | Profile and assistant names commit on finish; conversations and the ledgers write on a background queue | `SettingsTests`, `ConversationStoreTests` | About-you fields and memory entries still write as you type; those writes are on the main thread |
 | D4 | Backups, restore and new phones | Medium | Open | — | — | — | Decide exclusion or encrypted sync (I2) |
 | D5 | Onboarding step persisted by integer | Medium | Open | — | — | — | Persist by name |
 | L1 | No privacy policy or terms of use | Blocker | Open | — | About and Legal state "Not published yet" | — | Counsel-written documents, hosting, metadata |
-| L2 | No privacy manifest | Blocker | Open | — | — | — | Add `PrivacyInfo.xcprivacy` (E174.1) and check packages |
+| L2 | No privacy manifest | Blocker | Partially implemented | 0.5.0 | `PrivacyInfo.xcprivacy`: no tracking, no collected data, free disk space (E174.1) | `validate_build.py` checks the usage descriptions, not the manifest | Check against the packages' manifests and the final build; complete the privacy label |
 | L3 | Gemma licence obligations not met | Blocker | Partially implemented | 0.3.0 | Notice sentence, current links and Prohibited Use Policy in Legal and licences | `LicenseTests` | Use restrictions in the app's own terms; counsel's confirmation |
-| L4 | No export-compliance declaration | Blocker | Open | — | — | — | `ITSAppUsesNonExemptEncryption` and the App Store Connect answers |
+| L4 | No export-compliance declaration | Blocker | Partially implemented | 0.5.0 | `ITSAppUsesNonExemptEncryption` is false in `Info.plist` | `validate_build.py` checks the usage descriptions only | Counsel to confirm the declaration; the App Store Connect answers |
 | L5 | No open-source notices | High | Partially implemented | 0.3.0 | Licence texts for MLX Swift, MLX Swift LM, swift-transformers bundled and shown | `LicenseTests` | Transitive packages (eight more resolved in 0.4.0) not yet verified or shown |
 | L6 | EU AI Act transparency | High | Open | — | Telephone greeting wording that discloses the AI is specified in `docs/telephony.md` | — | In-app notice; telephone disclosure not implemented |
 | L7 | Privacy label, age rating, AI data-sharing rule | High | Open | — | Rule analysis in `docs/security.md` | — | Complete the label and questionnaire; permission flow before any third-party AI |
@@ -70,26 +70,29 @@ By status now: **47 open**, **13 partially implemented**, **2 implemented**, 0 p
 | S4 | Concurrent password checks can race the limiter | Low | Open | — | — | — | Serialise in the store |
 | S5 | Supply chain | Medium | Open | — | Resolved packages and versions recorded in `docs/local-intelligence.md` | — | Update process, SBOM |
 | S6 | Privacy shield on a device | Medium | Open | — | Verified in the simulator in 0.2.0 | — | Check on a phone |
-| S7 | Telephony and email are an attack surface | High | Partially implemented | 0.4.0 | Untrusted-origin and validation rules designed; call state machine only lets provider events confirm answer, bridge and completion (`telephony/gateway/call_machine.py`) | `test_call_machine.py` (simulated events only) | Permission engine not built; no provider contact; no real-world test |
+| S7 | Telephony and email are an attack surface | High | Partially implemented | 0.5.0 | Gateway: signature verified before the body is read and from the configured URL, not from headers; idempotent webhooks; rate limits and body limit; customer tokens (development verifier only); profile scope and revocation; logs without caller speech; the state machine lets only provider events confirm answer, bridge and completion | `test_gateway_unit.py`, `test_gateway_http.py`, `test_gateway_live.py`, `test_call_machine.py` (simulated provider) | No provider contact; handshake signing unverified; no penetration test; no production verifier |
 | T1 | No crash or performance telemetry | High | Open | — | — | — | Choose and disclose |
 | T2 | No battery, thermal or low-power handling | Medium | Open | — | — | — | Throttle or warn |
 | T3 | Memory pressure risk | Medium | Open | — | Unload on memory warning exists | — | Measure on the oldest phone; set a device floor |
 | O1 | No support channel in the app | High | Partially implemented | 0.3.0 | Help and support with a mail hand-off and reference numbers | `SupportTests` | No server, no attachments, no automatic acknowledgement |
 | U1 | Contrast failures in the palette | High | Open | — | — | — | Darken secondary and status colours |
-| U2 | VoiceOver unaudited | High | Open | — | History rows speak expanded or collapsed (0.4.0) | — | Audit with VoiceOver and `XCUIAccessibilityAudit` |
+| U2 | VoiceOver unaudited | High | Partially implemented | 0.5.0 | Labels, hints and announcements on the chat, cards and voice controls; state never conveyed by colour or motion alone | Manual, Simulator only | Audit with VoiceOver and `XCUIAccessibilityAudit` on a device |
 | U3 | English only | Medium | Open | — | — | — | String Catalog, right-to-left check |
 | U4 | Landscape and larger devices untested | Low | Open | — | — | — | Check or restrict |
 | U5 | Temporary icon and blank launch screen | Low | Open | — | — | — | Final artwork |
 | U6 | Skip row jump on the last onboarding step | Low | Open | — | — | — | Fixed button position |
-| U7 | Dynamic Type not rechecked on new screens | Low | Partially implemented | 0.4.0 | About and What's New checked at the largest accessibility size and in dark mode in the simulator | Manual, simulator only | Install card, Local Intelligence and chat banner not rechecked |
+| U7 | Dynamic Type not rechecked on new screens | Low | Partially implemented | 0.5.0 | About, What's New and the chat checked at the largest accessibility size and in dark mode in the Simulator (the chat's banner and send button were fixed) | Manual, Simulator only | Install card, Local Intelligence, Schedule, Activity Center and the voice panel not rechecked |
 | R1 | No signing team, final identity or name clearance | Blocker | Open | — | — | — | Owner decision and enrolment |
-| R2 | No CI or release pipeline | Blocker | Partially implemented | 0.4.0 | Local release gate: `scripts/release.py check`, `scripts/hooks/pre-commit`, generated changelog and in-app history | `scripts/test_release.py` (39), `BundledReleaseHistoryTests` | No CI, signing, TestFlight or crash-free metric |
+| R2 | No CI or release pipeline | Blocker | Partially implemented | 0.5.0 | `scripts/check_repo.py` (release data, links, secrets, tests), `scripts/validate_build.py`, the hand-over command rehearsed in temporary repositories, generated changelog and in-app history | `test_release.py`, `test_check_repo.py`, `test_validate_build.py`, `test_handover.py` (76 in total) | No CI, signing, TestFlight or crash-free metric; checks run by hand and in the commit hook |
 | R3 | No monetisation | High | Open | — | — | — | StoreKit, paywall, restore |
 | R4 | Repository hygiene | Medium | Open | — | — | — | LICENSE, SECURITY.md, templates, linter |
-| R5 | Test depth | Medium | Partially implemented | 0.4.0 | 152 Swift tests and 72 Python tests | — | Older stores and views untested; coverage not re-measured since 0.2.0 (29.6%) |
+| R5 | Test depth | Medium | Partially implemented | 0.5.0 | 393 Swift tests (one more is device-only) and 262 Python tests | — | Older stores and views untested; coverage not re-measured since 0.2.0 (29.6%) |
 | R6 | Store listing and web presence | Medium | Open | — | — | — | Listing, screenshots, public site |
 | R7 | Strategic: the platform overlaps | Medium | Open | — | — | — | Make the differentiator demonstrable |
 | N1 | Main thread blocked by the speech-voice lookup (found after the audit) | High | Implemented | 0.3.0 | `Unblocked`, `VoiceCatalog`: lookup on a background queue with a 3-second deadline | `UnblockedTests`, `VoiceCatalogTests` | Simulator only; not run on a device |
+| N2 | A throwaway stub build could be installed over the real app and reported as a model failure (found 2026-11-29) | High | Implemented | 0.5.0 | `InferenceRuntime`, `scripts/validate_build.py` ([root cause](local-intelligence.md#the-mlx-is-not-linked-error)) | `test_validate_build.py` (13), `RuntimeSelectionTests` (22) | The validator is run by hand and by the check script; there is no CI |
+| N3 | MLX aborts the whole process in the iOS Simulator (found 2026-11-29) | High | Implemented | 0.5.0 | The runtime is assessed before any model call and `MLXInferenceEngine.load` refuses to run off a device ([ADR 0009](adr/0009-inference-runtime-selection.md)) | `RuntimeSelectionTests` | Observed on one Simulator runtime (iOS 27.2) only |
+| N4 | A system callback made inside a main-actor method traps when the system calls it elsewhere (found in the Simulator: speech permission) | High | Implemented | 0.5.0 | The permission, recognition and audio callbacks are built in non-isolated helpers (`SystemVoice.swift`) | None automated: it needs the system to make the call | Audit the other system callbacks on a device |
 
 ---
 
@@ -112,18 +115,18 @@ No. Firebase Authentication is one item, and it brings work of its own (Sign in 
 
 | ID | Blocker | Area | Size |
 | --- | --- | --- | --- |
-| E1 | Real on-device inference never run: latency, memory, battery, thermals unknown | AI | M |
+| E1 | Real inference never run | Blocker | Partially implemented | 0.5.0 | Release device build validated (`scripts/validate_build.py`); `InferenceRuntime` means the Simulator never reaches MLX; the Simulator shows a labelled demonstration | `RuntimeSelectionTests`, `test_validate_build.py`; no inference test on any device | Run the first-run checklist and the qualification run on a physical iPhone; measure |
 | D1 | Silent data loss when a saved file cannot be decoded after an update | Data | S |
-| P1 | Calls and Schedule tabs are placeholders ("isn't built yet") | Product | S |
-| P2 | The assistant can take no actions; no permission engine | Product | XL |
+| P1 | Placeholder tabs ship in the UI | Blocker | Partially implemented | 0.5.0 | Schedule tab built (`ScheduleScreen`, `ScheduleStore`); the Calls tab is still a placeholder (`MainTabView.swift`) | Checked in the Simulator; the screens have no unit tests | Replace the Calls placeholder (milestone F) |
+| P2 | The assistant cannot act; no permission engine | High (was Blocker) | Implemented | 0.5.0 | `PermissionEngine`, `ActionCenter`, `SecretaryTools`, EventKit and Contacts services, `AvailabilityPlanner`, Activity Center ([permissions.md](permissions.md)) | `PermissionEngineTests`, `ActionCenterTests`, `SecretaryToolTests`, `AvailabilityPlannerTests`; in-memory services only | Run against the real Calendar, Reminders and Contacts on a device; independent review; reversing an action |
 | L1 | No privacy policy or terms of use, in the app or in metadata | Legal | M |
-| L2 | No privacy manifest (disk-space API is used) | Compliance | S |
+| L2 | No privacy manifest | Blocker | Partially implemented | 0.5.0 | `PrivacyInfo.xcprivacy`: no tracking, no collected data, free disk space (E174.1) | `validate_build.py` checks the usage descriptions, not the manifest | Check against the packages' manifests and the final build; complete the privacy label |
 | L3 | Gemma licence obligations not met (use-restriction flow-down, notice, copy of terms) | Legal | S |
-| L4 | No export-compliance declaration | Compliance | S |
+| L4 | No export-compliance declaration | Blocker | Partially implemented | 0.5.0 | `ITSAppUsesNonExemptEncryption` is false in `Info.plist` | `validate_build.py` checks the usage descriptions only | Counsel to confirm the declaration; the App Store Connect answers |
 | I1 | Cloud accounts with Sign in with Apple, deletion and token revocation | Identity | L |
 | I2 | Identity decisions open: what data goes to the cloud, how accounts link | Identity | S |
 | R1 | No Apple Developer team, final bundle identifier, name or trademark clearance | Release | M |
-| R2 | No crash reporting or release pipeline (CI, TestFlight, signing) | Release | M |
+| R2 | No CI or release pipeline | Blocker | Partially implemented | 0.5.0 | `scripts/check_repo.py` (release data, links, secrets, tests), `scripts/validate_build.py`, the hand-over command rehearsed in temporary repositories, generated changelog and in-app history | `test_release.py`, `test_check_repo.py`, `test_validate_build.py`, `test_handover.py` (76 in total) | No CI, signing, TestFlight or crash-free metric; checks run by hand and in the commit hook |
 
 Sizes are rough, for one experienced iOS engineer: **S** a few days, **M** one to three weeks, **L** about a month, **XL** several months.
 
@@ -421,6 +424,25 @@ The remaining blockers are unchanged: E1, P1, P2, L1, L2, L4, I1, I2, R1 and R2.
 Also new in 0.4.0, not audit findings: Settings → About AiNanBan with the collapsible version history and the one-time What's New sheet; the call state machine specification, reference implementation and simulated provider; the draft API contract; the decision records; and the milestone B requirements. A defect found while building the What's New sheet (a sheet built before its content existed rendered blank) was fixed before it shipped.
 
 Corrections to the original text: the 0.2.0 audit counted its own findings wrongly at first (48, corrected to 61). Test coverage of 29.6% was measured at 0.2.0 and has not been re-measured.
+
+---
+
+## 17. What version 0.5.0 changed
+
+| Finding | Change | Status now |
+| --- | --- | --- |
+| New N2: the report that started this version | "MLX is not linked in this scratch build" was a throwaway test harness's stub installed over the real app. Root cause and evidence: [local-intelligence.md](local-intelligence.md#the-mlx-is-not-linked-error). The engine is now chosen before any call; a device build cannot contain the stand-in; a build validator refuses stubs | Implemented |
+| New N3 | MLX aborts the process in the Simulator, so "run the real build" would have crashed on launch. The Simulator never reaches MLX | Implemented |
+| New N4 | The Simulator run of voice found a real crash that no test had: a speech-permission callback trapped on the main actor. Fixed; the other system callbacks were built the same safe way | Implemented |
+| P2 no permission engine | Built: a pure engine, an action ledger with approval, recheck, persist-before-execute, verification and reconciliation ([permissions.md](permissions.md)) | Implemented (in-memory services only) |
+| P1, P4, P7, E4 | Schedule tab built, Calls remains a placeholder; conversation history with retention; memory provenance; 57 model scenarios | Partially implemented |
+| L2, L4 | A privacy manifest and the export-compliance key were added. Neither has been checked against the final build or by counsel | Partially implemented |
+| D2, D3 | More stores read older files; new stores write off the main thread | Partially implemented |
+| S7, R2, R5, U2, U7 | A gateway with signature verification and tests (simulated provider); a single check command with a secret scan and a rehearsed hand-over; 393 Swift and 262 Python tests; accessibility labels and a largest-text check | Partially implemented |
+
+**Not done, and not claimed:** E1 (no run on a device: no signing team exists for this project), E7 (the download still pauses in the background; background downloading was not built), E2, I1 to I8 (no provider was connected; [ADR 0008](adr/0008-authentication-providers.md) records the preparation), L1, R1.
+
+Also found and fixed while doing this work: the demonstration banner took half the screen at the largest text size, and the Return key was labelled "send" while inserting a new line.
 
 ---
 

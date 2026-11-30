@@ -67,7 +67,18 @@ Enable the commit gate once per clone:
 git config core.hooksPath scripts/hooks
 ```
 
-The hook runs `check` and both Python test suites before every commit. There is no continuous integration yet, so this and the Swift tests are the gates.
+The hook runs `scripts/check_repo.py` before every commit: the release check, documentation links and anchors, a scan for exposed secrets, the script tests and the telephone gateway's tests (it fails, saying how to fix it, if the gateway's environment is missing). `check_repo.py --swift '<destination>'` also builds and tests the app, and `--tags` compares released versions with git tags. A built app is checked separately with `scripts/validate_build.py`. There is no continuous integration yet, so these and the Swift tests are the gates.
+
+### Committing, tagging and pushing
+
+`release.py commands` prints one command with every step joined by `&&`, so nothing after a failing step runs: the pre-flight checks, the commit (the hook may refuse it), the tag, `release.py check --tags` (the tag must be on the commit that sets the version) and only then the push.
+
+```bash
+python3 scripts/release.py release 0.5.0     # mark the entry released
+python3 scripts/release.py commands --name 'Your Name' --email you@example.invalid --coauthor 'Name <address>'
+```
+
+The script prints the command and runs nothing. `scripts/test_handover.py` runs that exact command in throwaway repositories with a temporary bare remote and checks every failure: a failing pre-flight, a hook that blocks the commit, an existing tag, a tag on a commit whose project file shows another version, a missing remote, and a title containing shell metacharacters. In each, nothing after the failing step happened.
 
 ## What `check` verifies
 

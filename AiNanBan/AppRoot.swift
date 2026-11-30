@@ -46,6 +46,11 @@ struct AppRoot: View {
         .animation(.easeInOut(duration: 0.12), value: scenePhase == .active)
         .sensoryFeedback(.success, trigger: services.onboarding.isComplete) { _, isComplete in isComplete }
         .onChange(of: scenePhase) { _, phase in
+            // The microphone is never kept open once the app is not in front.
+            if phase != .active {
+                services.voice.end(reason: .leftApp)
+                services.voice.stopReadingAloud()
+            }
             switch phase {
             case .background:
                 leftAt = .now

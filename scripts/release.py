@@ -22,6 +22,7 @@ Typical flow: edit release/releases.json, run `sync`, run `check`, commit, tag.
 from __future__ import annotations
 
 import argparse
+import shlex
 import datetime
 import json
 import re
@@ -473,6 +474,57 @@ def command_release(root: Path, version: str, date: str | None) -> int:
     return 0
 
 
+def handover_command(
+    root: Path, *, remote: str = "origin", branch: str = "main", name: str | None = None, email: str | None = None,
+    coauthors: list[str] = (), preflight: str = "python3 scripts/check_repo.py",
+) -> str:
+    """The one shell command that commits, tags and pushes the newest release.
+
+    Every step is joined with `&&`, so the first failure (a failing check, a commit blocked by the
+    hook, a tag that already exists, a tag on the wrong commit) stops everything after it: nothing is
+    tagged unless the commit succeeded, and nothing is pushed unless the tag is on the commit that
+    sets the version. Raises ValueError, saying why, if the newest entry is not ready to ship.
+    """
+    data = load(root)
+    problems = validate(data, root)
+    if not problems:
+        problems += drift(data, root)
+    if problems:
+        raise ValueError("the release data is invalid: " + "; ".join(problems))
+    top = current(data)
+    version = top["version"]
+    if top["status"] != "released":
+        raise ValueError(f"{version} is not marked released; run `scripts/release.py release {version}` first")
+    if top.get("evidence", {}).get("tag") != f"v{version}":
+        raise ValueError(f"{version} names no tag as evidence (expected v{version})")
+    subject = f"AiNanBan {version}: {top['title']}"
+    steps = [preflight]
+    if name:
+        steps.append(f"git config user.name {shlex.quote(name)}")
+    if email:
+        steps.append(f"git config user.email {shlex.quote(email)}")
+    message = ["git commit", "-m", shlex.quote(subject), "-m", shlex.quote(top["summary"])]
+    for coauthor in coauthors:
+        message += ["-m", shlex.quote(f"Co-Authored-By: {coauthor}")]
+    steps += [
+        "git add -A",
+        " ".join(message),
+        f"git tag -a v{version} -m {shlex.quote(f'AiNanBan {version}')}",
+        "python3 scripts/release.py check --tags",
+        f"git push {shlex.quote(remote)} {shlex.quote(branch)} v{version}",
+    ]
+    return " && ".join(steps)
+
+
+def command_commands(root: Path, args: argparse.Namespace) -> int:
+    try:
+        print(handover_command(root, remote=args.remote, branch=args.branch, name=args.name, email=args.email, coauthors=args.coauthor, preflight=args.preflight))
+    except ValueError as error:
+        print(f"Cannot print the commands: {error}")
+        return 1
+    return 0
+
+
 def command_new(root: Path, version: str) -> int:
     data = load(root)
     top = current(data)
@@ -501,6 +553,13 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     release.add_argument("--date", help="YYYY-MM-DD, default today")
     new = sub.add_parser("new", help="add an entry for the next version")
     new.add_argument("version")
+    commands = sub.add_parser("commands", help="print the single command that commits, tags and pushes the newest released entry")
+    commands.add_argument("--remote", default="origin")
+    commands.add_argument("--branch", default="main")
+    commands.add_argument("--name", help="git user.name to set for the commit")
+    commands.add_argument("--email", help="git user.email to set for the commit")
+    commands.add_argument("--coauthor", action="append", default=[], help="a Co-Authored-By trailer value, e.g. 'Name <address>'; repeatable")
+    commands.add_argument("--preflight", default="python3 scripts/check_repo.py", help="the command that must succeed before anything is committed")
     args = parser.parse_args(argv)
     if args.command == "check":
         return command_check(root, args.tags)
@@ -508,6 +567,8 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         return command_sync(root)
     if args.command == "release":
         return command_release(root, args.version, args.date)
+    if args.command == "commands":
+        return command_commands(root, args)
     return command_new(root, args.version)
 
 

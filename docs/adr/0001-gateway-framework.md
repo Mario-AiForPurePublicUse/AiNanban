@@ -1,6 +1,6 @@
 # 0001. Telephone gateway in Python with FastAPI
 
-**Status:** Proposed. The owner approves before any gateway code beyond the reference logic is written.
+**Status:** Accepted for the local gateway: the version 0.5.0 brief asked for an executable FastAPI gateway, and it was built in `telephony/gateway` and tested against a simulated provider. Deploying it, choosing hosting and connecting a real provider are still the owner's decisions.
 
 ## Context
 
@@ -29,4 +29,4 @@ Python with FastAPI (Starlette, asyncio, pydantic).
 
 ## Not verified
 
-No FastAPI code exists, FastAPI is not installed here, and no throughput or latency figure was measured for either option.
+The gateway runs locally (186 tests, including a run over a real loopback socket) with FastAPI 0.165.0, Starlette 1.10.0, pydantic 2.14.4 and uvicorn 0.55.0 in its own virtual environment. No throughput or latency figure was measured for either option, and no production concurrency was tested. SQLite is used for the local gateway; a production database is not chosen.

@@ -83,7 +83,7 @@ class ContractIsConsistent(unittest.TestCase):
                 schemes = {name for requirement in operation.get("security", []) for name in requirement}
                 if path.startswith("/v1/provider/"):
                     self.assertEqual(schemes, {"providerSignature"})
-                elif path == "/v1/health":
+                elif path in ("/v1/health", "/v1/ready"):
                     self.assertEqual(schemes, set())
                 else:
                     self.assertEqual(schemes, {"customerBearer"})

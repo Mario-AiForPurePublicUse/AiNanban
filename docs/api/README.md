@@ -1,6 +1,6 @@
 # Backend API
 
-The contract between the iPhone app, the telephone provider and the telephone gateway. **Draft 0.1.0. No server implements it.** The machine-readable contract is [openapi.json](openapi.json) (OpenAPI 3.1); this page covers what OpenAPI cannot: the WebSocket, the mapping from provider events, errors, retries and compatibility.
+The contract between the iPhone app, the telephone provider and the telephone gateway. **Contract 0.2.0. The gateway in [`telephony/gateway`](../../telephony/gateway/README.md) implements the milestone B and E operations and the call-record operations of F locally, against a simulated provider; nothing is deployed and no real provider has called it.** The machine-readable contract is [openapi.json](openapi.json) (OpenAPI 3.1); this page covers what OpenAPI cannot: the WebSocket, the mapping from provider events, errors, retries and compatibility.
 
 Every operation in the contract carries `x-phase`, the milestone that builds it (B to F), and `x-verification` where it depends on provider behaviour that no real call has confirmed.
 
@@ -18,7 +18,7 @@ Provider credentials, signing secrets and model credentials live only on the bac
 
 | Operation | Path | Milestone |
 | --- | --- | --- |
-| Health | `GET /v1/health` | B |
+| Health and readiness | `GET /v1/health`, `GET /v1/ready` | B |
 | Incoming call, call status | `POST /v1/provider/voice`, `/v1/provider/call-status` | B |
 | Conversation ended, transfer status | `POST /v1/provider/relay-action`, `/v1/provider/transfer-status` | C |
 | VoIP access token, remove registration | `POST /v1/voip/access-token`, `DELETE /v1/voip/registration` | C |
@@ -99,12 +99,15 @@ Every failure uses one shape and keeps the failing stage, the underlying code an
 | `validation_failed` | 422 | no | Request did not match the contract |
 | `not_found` | 404 | no | No such resource for this customer |
 | `idempotency_conflict` | 409 | no | The key was used with a different body |
+| `version_conflict` | 409 | no | A profile write carries an older version than the one stored, or the same version with different content |
 | `profile_revoked` | 409 | no | The profile item or the whole profile is revoked |
+| `payload_too_large` | 413 | no | The request body is larger than the limit (64 KiB) |
 | `app_version_unsupported` | 426 | no | The app is older than the backend's minimum |
 | `rate_limited` | 429 | yes | Too many requests; retry after the stated delay |
 | `usage_limit_reached` | 429 | no | The customer's quota is used up; calls take the fallback route |
 | `provider_error` | 502 | maybe | The provider refused or failed; its code is in `providerCode` |
-| `internal_error` | 500 | yes | An unexpected server fault |
+| `internal_error` | 500 | yes | An unexpected server fault; the message names its type, never its content |
+| `not_ready` | 503 | yes | `GET /v1/ready` found a dependency failing; the message names each one |
 
 Provider conversation error codes **documented**: 64102, 64105, 64108 and 64114 end the session; 64107, 64111 and 64112 do not.
 

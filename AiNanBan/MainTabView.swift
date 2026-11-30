@@ -13,6 +13,7 @@ struct MainTabView: View {
     /// What the sheet shows. The content travels with the presentation, so it is never built empty
     /// and keeps its content while it closes.
     @State private var announcement: Announcement?
+    @State private var showsActivity = false
 
     private struct Announcement: Identifiable {
         let id = UUID()
@@ -22,7 +23,7 @@ struct MainTabView: View {
     var body: some View {
         TabView(selection: $selection) {
             Tab("Home", systemImage: "house", value: AppTab.home) {
-                HomeView(chat: chat, onSeeAllActivity: { selection = .calls })
+                HomeView(chat: chat, onSeeAllActivity: { showsActivity = true })
             }
             Tab("Calls", systemImage: "phone", value: AppTab.calls) {
                 TabPlaceholder(
@@ -32,11 +33,7 @@ struct MainTabView: View {
                 )
             }
             Tab("Schedule", systemImage: "calendar", value: AppTab.schedule) {
-                TabPlaceholder(
-                    title: "Schedule",
-                    systemImage: "calendar",
-                    message: "Scheduling isn't built yet. Appointments I book for you will appear here."
-                )
+                ScheduleScreen()
             }
             Tab("Memory", systemImage: "brain", value: AppTab.memory) {
                 MemoryTab()
@@ -53,6 +50,7 @@ struct MainTabView: View {
                 announcement = Announcement(releases: whatsNew.pending)
             }
         }
+        .sheet(isPresented: $showsActivity) { ActivityCenterScreen() }
         .sheet(item: $announcement, onDismiss: { whatsNew.acknowledge() }) { shown in
             WhatsNewSheet(releases: shown.releases) { announcement = nil }
         }

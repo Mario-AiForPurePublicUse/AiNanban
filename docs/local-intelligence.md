@@ -19,6 +19,27 @@ Larger models are not needed to start. `ModelSelector` already prefers the first
 
 The model card lists the licence as `gemma` and gates access behind acknowledging Google's terms. The app links both documents on the install screen. Before selling the app, have counsel confirm what the Gemma Terms of Use require when an app downloads and runs the model for customers, in particular passing the use restrictions on to users and providing the terms with the model. This repository does not assert compliance. The mlx-community conversion, the MLX packages (MIT) and swift-transformers (Apache 2.0) each have their own licences to list in the app's acknowledgements.
 
+## The "MLX is not linked" error
+
+**Report.** In the iOS Simulator, opening the chat showed: "Loading the model failed (AiNanBan.EngineError 0): Loading the language model failed while stub: MLX is not linked in this scratch build."
+
+**Root cause.** The words "scratch build" and "stub" are not in the product. They came from a throwaway test harness used during 0.4.0 development to check the install pipeline without compiling MLX: it replaced `MLXInferenceEngine` with a stub whose `load` always threw that message. That stub build was installed into the owner's simulator and was left there; the app the owner then opened *was* the stub. The installed model files were fine.
+
+**Evidence.**
+- The error string exists in no source file of the project, and the product's engine throws `EngineError` cases that never contain it.
+- The installed app's code library was byte-identical (same SHA-256) to the stub harness build and different from a real build of the project.
+- Installing a real build over it removed the error. The owner's verified 732 MB model was untouched and its files hashed correctly again afterwards.
+
+**A second, independent problem found while fixing it.** With a real build installed, loading MLX in the Simulator does not throw an error: it aborts the whole process (`mlx::core::metal::Device::Device()` receives no Metal device name and crashes with SIGABRT). So "just run the real build" would have replaced a wrong message with a crash on launch.
+
+**What changed in 0.5.0.**
+- The engine is chosen before any model call from where the app is running ([development environments](development-environments.md#how-the-app-chooses), [ADR 0009](adr/0009-inference-runtime-selection.md)): MLX only on a physical device with Metal, a labelled demonstration engine only in Simulator builds, otherwise "unavailable" with the reason. MLX is never reached in the Simulator, so the crash cannot happen.
+- A device build cannot contain the demonstration engine, and `scripts/validate_build.py` fails any build that contains the stub's phrases, lacks the real MLX engine or its shader library, or disagrees with the release data.
+- Install state, runtime state, loaded state and diagnostics are shown separately, so "installed" is never confused with "able to run here".
+- Tests: `RuntimeSelectionTests` (22), `test_validate_build.py` (13).
+
+**Not shown by any of this:** that the real model runs. That still needs a physical iPhone (below).
+
 ## Installation
 
 ```
@@ -80,7 +101,7 @@ At least 3 GB of device memory (an estimate, not a measurement) and about 960 MB
 | The real MLX engine **compiles** for iOS | **Verified 2026-11-29.** With the Metal Toolchain installed, the whole project, including `MLXInferenceEngine` and every MLX package, builds for a generic iOS device with no errors, and the MLX shader library (`default.metallib`, 4.7 MB) is produced and bundled. This is a build result, not a run |
 | Real download from `huggingface.co`, with the real CDN and redirects | Not run. The development Mac's network is flagged metered, which the app (correctly) waits on |
 | Loading `gemma-3-1b-it-qat-4bit` and generating text with MLX | **Not run on any device.** API use was checked against the 3.33.0 sources, and the loader is called through `LLMModelFactory` directly because the generic loader finds the factory by class name at runtime |
-| Latency, memory, battery, thermals, cancellation latency, offline operation, restart recovery of a real install | Not measured. Needs a physical iPhone (a paired iPhone 17 is available; the build needs the owner's signing team) |
+| Latency, memory, battery, thermals, cancellation latency, offline operation, restart recovery of a real install | Not measured. Needs a physical iPhone and the owner's signing team ([how](development-environments.md#running-on-a-physical-iphone)). No signing team or provisioning profile is available to this project, so the build could not be installed on a device in 0.5.0 |
 
 Until a device run exists, no answer quality, speed or memory figure should be quoted for this model.
 
@@ -95,9 +116,9 @@ Until a device run exists, no answer quality, speed or memory figure should be q
 
 Record the results in [testing.md](testing.md).
 
-## Evaluation suite (not built)
+## Evaluation suite
 
-The brief calls for a reproducible suite of secretary-related requests. It does not exist yet (audit finding E4). It should be a fixed prompt set with a scoring rubric covering answer quality, instruction following, structured tool-call validity, language coverage, latency and refusal behaviour, run on a device against each candidate model and recorded with the model version, quantization and runtime versions above. Telephone Intelligence needs its own set, run with synthetic data.
+Built in 0.5.0, **never run against the model**: 57 scenarios with expected outcomes written first, an evaluator that executes nothing, and a runner that only runs on a physical iPhone. Method, thresholds and how to run it are in [model-qualification.md](model-qualification.md). Telephone Intelligence still needs its own set, run with synthetic data.
 
 ## Performance benchmarks
 

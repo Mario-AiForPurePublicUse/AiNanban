@@ -1,5 +1,7 @@
 # Milestone B: external configuration and approvals
 
+> **Status at 0.5.0.** The gateway that milestone B needs now exists and runs locally against a simulated provider ([telephony/gateway](../telephony/gateway/README.md), [telephony.md](telephony.md#gateway-acceptance-local-simulated)). Nothing in this document has been done: no provider account, number, hosting, hosted model or live call. Framework approval (decision 1) is recorded in [ADR 0001](adr/0001-gateway-framework.md) for the local gateway only.
+
 Milestone B is the first real telephone conversation: a dedicated test number, real incoming calls, natural conversation, interruption and message-taking, with **synthetic customer information only**. Nothing in it starts until the owner approves. This page lists exactly what has to be decided, created and paid for, who does each step, and what is still unknown.
 
 Nothing described here has been done. No account was created, no number bought, no paid service subscribed, no call placed and no customer information uploaded.

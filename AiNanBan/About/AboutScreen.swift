@@ -15,6 +15,8 @@ extension IntelligencePhase {
         case .testing: "Testing"
         case .ready: "Ready"
         case .failed: "Needs attention"
+        case .runtimeUnavailable: "Not available on this device"
+        case .demonstration: "Demonstration mode (simulator)"
         }
     }
 }

@@ -11,10 +11,12 @@ struct PrivacyDataScreen: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(SupportStore.self) private var support
     @Environment(AuthStore.self) private var auth
+    @Environment(ConversationStore.self) private var conversations
 
     @State private var exportURL: URL?
     @State private var exportError: String?
     @State private var confirmClearChat = false
+    @State private var showingConversations = false
     @State private var confirmClearMemory = false
     @State private var showingDelete = false
 
@@ -30,7 +32,7 @@ struct PrivacyDataScreen: View {
 
             SetupCard(
                 title: "Take a copy",
-                footer: "A single file with your profile, preferences, memory, connections and support requests. It leaves out your password, your picture and the language model. It contains personal details, so share it only with someone you trust."
+                footer: "A single file with your profile, preferences, memory, saved conversations, connections and support requests. It leaves out your password, your picture and the language model. It contains personal details, so share it only with someone you trust."
             ) {
                 Button("Prepare my data") { prepareExport() }
                     .buttonStyle(QuietButtonStyle())
@@ -43,9 +45,25 @@ struct PrivacyDataScreen: View {
                 if let exportError { InlineMessage(text: exportError) }
             }
 
-            SetupCard(title: "Clear parts of it") {
-                Button("Clear this conversation") { confirmClearChat = true }
+            SetupCard(
+                title: "Conversations",
+                footer: "Your conversations with the assistant, typed or spoken, are kept only on this iPhone. Spoken conversations are saved as text: the sound is never recorded or kept."
+            ) {
+                ForEach(ConversationRetention.allCases) { option in
+                    OptionRow(title: option.title, isSelected: settings.value.conversationRetention == option) {
+                        settings.value.conversationRetention = option
+                        conversations.prune()
+                    }
+                }
+                Button("Review saved conversations (\(conversations.conversations.count))") { showingConversations = true }
                     .buttonStyle(QuietButtonStyle())
+                Button("Delete all saved conversations", role: .destructive) { confirmClearChat = true }
+                    .buttonStyle(QuietButtonStyle())
+                    .tint(Theme.danger)
+                    .disabled(conversations.conversations.isEmpty)
+            }
+
+            SetupCard(title: "Clear parts of it") {
                 Button("Delete everything I remember about you (\(memory.entries.count))", role: .destructive) { confirmClearMemory = true }
                     .buttonStyle(QuietButtonStyle())
                     .tint(Theme.danger)
@@ -67,12 +85,16 @@ struct PrivacyDataScreen: View {
                     .tint(Theme.danger)
             }
         }
-        .confirmationDialog("Clear this conversation?", isPresented: $confirmClearChat, titleVisibility: .visible) {
-            Button("Clear conversation", role: .destructive) { services.chat.clear() }
+        .confirmationDialog("Delete every saved conversation?", isPresented: $confirmClearChat, titleVisibility: .visible) {
+            Button("Delete conversations", role: .destructive) {
+                services.chat.clear()
+                conversations.deleteAll()
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The chat is only kept while the app is open, so this just empties it now.")
+            Text("This can't be undone. Your memory and the Activity Center are not affected.")
         }
+        .sheet(isPresented: $showingConversations) { ConversationListView(chat: services.chat) }
         .confirmationDialog("Delete everything I remember about you?", isPresented: $confirmClearMemory, titleVisibility: .visible) {
             Button("Delete my memory", role: .destructive) { memory.deleteEverything() }
             Button("Cancel", role: .cancel) {}
@@ -94,7 +116,8 @@ struct PrivacyDataScreen: View {
             memory: memory.entries,
             connectedServices: connectors.catalog.filter { connectors.isConnected($0.id) }.map(\.title),
             settings: settings.value,
-            supportRequests: support.value
+            supportRequests: support.value,
+            conversations: conversations.conversations
         )
         do {
             exportURL = try DataExporter.write(export)

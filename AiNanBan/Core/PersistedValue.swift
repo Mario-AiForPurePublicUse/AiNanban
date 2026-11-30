@@ -40,11 +40,15 @@ final class PersistedValue<Value: Codable & Equatable> {
     @ObservationIgnored private let fileName: String
     @ObservationIgnored private let defaultValue: Value
     @ObservationIgnored private var isErasing = false
+    /// When true the file is written on a background queue, so a large value never blocks the interface.
+    @ObservationIgnored private let background: Bool
+    @ObservationIgnored private let writeQueue = DispatchQueue(label: "com.ainanban.persisted-value", qos: .utility)
     /// Set when an unreadable file could not be moved aside; saving would destroy it.
     @ObservationIgnored private var writesBlocked = false
     @ObservationIgnored private static var logger: Logger { Logger(subsystem: "com.ainanban.AiNanBan", category: "storage") }
 
-    init(fileName: String, defaultValue: Value, directory: URL = LocalStorage.directory) {
+    init(fileName: String, defaultValue: Value, directory: URL = LocalStorage.directory, background: Bool = false) {
+        self.background = background
         self.fileName = fileName
         self.defaultValue = defaultValue
         self.directory = directory
@@ -73,8 +77,29 @@ final class PersistedValue<Value: Codable & Equatable> {
         if let failure { Self.logger.error("\(failure, privacy: .public)") }
     }
 
+    /// Waits for any background write to finish. Writes that are not in the background are already done.
+    func flush() {
+        writeQueue.sync {}
+    }
+
+    /// Keeps the saved file under a new name (it is not deleted) and returns the value to its default.
+    /// For data found to belong to a different account, which must not appear to this one.
+    @discardableResult
+    func setAsideAndReset(label: String) throws -> String? {
+        flush()
+        isErasing = true
+        defer { isErasing = false }
+        value = defaultValue
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let stamp = ISO8601DateFormatter().string(from: .now).replacingOccurrences(of: ":", with: "-")
+        let target = url.deletingLastPathComponent().appending(path: "\(url.lastPathComponent).\(label)-\(stamp)")
+        try FileManager.default.moveItem(at: url, to: target)
+        return target.lastPathComponent
+    }
+
     /// Deletes the file and returns the in-memory value to its default.
     func erase() throws {
+        flush()
         isErasing = true
         defer { isErasing = false }
         value = defaultValue
@@ -94,8 +119,22 @@ final class PersistedValue<Value: Codable & Equatable> {
     private func save() {
         guard !isErasing, !writesBlocked else { return }
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(value)
+            if background {
+                let (directory, url, name) = (directory, url, fileName)
+                writeQueue.async { [weak self] in
+                    do {
+                        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                        try data.write(to: url, options: [.atomic, .completeFileProtection])
+                        Task { @MainActor in self?.saveError = nil }
+                    } catch {
+                        let message = "Could not save \(name): \(error.localizedDescription)"
+                        Task { @MainActor in self?.saveError = message }
+                    }
+                }
+                return
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try data.write(to: url, options: [.atomic, .completeFileProtection])
             saveError = nil
         } catch {

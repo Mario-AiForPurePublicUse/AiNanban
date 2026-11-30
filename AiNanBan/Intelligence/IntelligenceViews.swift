@@ -24,6 +24,8 @@ extension IntelligencePhase {
         case .testing: "testing"
         case .ready: "ready"
         case .failed: "failed"
+        case .runtimeUnavailable: "runtimeUnavailable"
+        case .demonstration: "demonstration"
         }
     }
 }
@@ -64,6 +66,10 @@ struct IntelligencePanel: View {
                 ready(result)
             case let .failed(failure):
                 failed(failure)
+            case let .runtimeUnavailable(reason):
+                runtimeUnavailable(reason, demonstration: false)
+            case let .demonstration(reason):
+                runtimeUnavailable(reason, demonstration: true)
             }
         }
         .animation(Motion.step, value: intelligence.phase.kind)
@@ -183,6 +189,21 @@ struct IntelligencePanel: View {
         }
     }
 
+    /// Real inference cannot run here. Nothing is downloaded, and files that are already installed are kept.
+    private func runtimeUnavailable(_ reason: RuntimeUnavailability, demonstration: Bool) -> some View {
+        SetupCard(
+            title: demonstration ? "Development demonstration mode" : "On-device intelligence",
+            footer: intelligence.installed == nil ? "No model is downloaded, because it could not be used here." : "The model files already on this device are kept and are verified. They are not deleted."
+        ) {
+            InlineMessage(text: reason.explanation, kind: .info)
+            if demonstration {
+                Label("Replies are scripted stand-ins, not a language model, and actions are not carried out on real data.", systemImage: "theatermasks")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private func licenseCard(_ model: ApprovedModel) -> some View {
         Text("\(model.displayName) is provided by Google under the [\(model.license.name)](\(model.license.termsURL.absoluteString)) and the [Prohibited Use Policy](\(model.license.usePolicyURL.absoluteString)).")
             .font(.footnote)
@@ -250,6 +271,12 @@ struct IntelligenceStatusBanner: View {
             case .unsupported:
                 Image(systemName: "exclamationmark.circle")
                 Text("This iPhone can't run the on-device model.")
+            case .runtimeUnavailable:
+                Image(systemName: "exclamationmark.circle")
+                Text("On-device intelligence isn't available on this device.")
+            case .demonstration:
+                Image(systemName: "theatermasks")
+                Text("Demonstration mode: scripted replies, not a language model.")
             case let .failed(failure):
                 Image(systemName: "exclamationmark.triangle")
                 Text(failure.summary)
@@ -290,8 +317,11 @@ struct LocalIntelligencePanel: View {
                     }
                 }
 
-                SetupCard(title: "Maintenance", footer: "Repair re-checks every file against its fingerprint and downloads only what is damaged. Reinstall deletes the model and downloads it again.") {
-                    if intelligence.updateAvailable {
+                SetupCard(title: "Maintenance", footer: intelligence.runtime.supportsRealInference ? "Repair re-checks every file against its fingerprint and downloads only what is damaged. Reinstall deletes the model and downloads it again." : "Files are checked in place. Nothing is deleted or downloaded because the model cannot run in this environment.") {
+                    if !intelligence.runtime.supportsRealInference {
+                        Button(intelligence.isVerifyingFiles ? "Checking files…" : "Verify files") { intelligence.verifyInstalledFiles() }
+                            .disabled(intelligence.isVerifyingFiles)
+                    } else if intelligence.updateAvailable {
                         Button("Update the model") { intelligence.reinstall() }
                             .buttonStyle(.borderedProminent)
                             .buttonBorderShape(.capsule)
@@ -301,15 +331,19 @@ struct LocalIntelligencePanel: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
-                    Button("Run a test") { intelligence.runTest() }
-                    Button("Repair") { intelligence.repair() }
-                    Button("Reinstall") { intelligence.reinstall() }
+                    if intelligence.runtime.supportsRealInference {
+                        Button("Run a test") { intelligence.runTest() }
+                        Button("Repair") { intelligence.repair() }
+                        Button("Reinstall") { intelligence.reinstall() }
+                    }
                     Button("Remove the model", role: .destructive) { confirmRemove = true }
                         .tint(Theme.danger)
                 }
                 .buttonStyle(QuietButtonStyle())
                 .disabled(intelligence.phase.isWorking)
             }
+
+            DiagnosticsCard()
 
             Text("The model is stored in this app only and kept when you sign out, so it never has to be downloaded again. It is not included in backups.")
                 .font(.footnote)
@@ -321,6 +355,35 @@ struct LocalIntelligencePanel: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("I won't be able to chat until it is downloaded again.")
+        }
+    }
+}
+
+/// Settings → Local Intelligence → Diagnostics: the facts behind the status, without personal data or file paths.
+struct DiagnosticsCard: View {
+    @Environment(IntelligenceStore.self) private var intelligence
+    @State private var copied = false
+
+    var body: some View {
+        let diagnostics = intelligence.diagnostics
+        SetupCard(title: "Diagnostics", footer: "Contains no personal information or file locations. You decide whether to include it in a support request.") {
+            DetailRow(label: "App", value: "\(diagnostics.appVersion) (\(diagnostics.build))")
+            DetailRow(label: "Environment", value: diagnostics.environment)
+            DetailRow(label: "Engine", value: diagnostics.engine)
+            DetailRow(label: "Runtime", value: diagnostics.runtime)
+            DetailRow(label: "Model", value: diagnostics.modelIdentifier)
+            DetailRow(label: "Revision", value: diagnostics.modelRevision)
+            DetailRow(label: "Download", value: diagnostics.download)
+            DetailRow(label: "Integrity", value: diagnostics.integrity)
+            DetailRow(label: "Load", value: diagnostics.load)
+            DetailRow(label: "Readiness", value: diagnostics.readiness)
+            if let category = diagnostics.errorCategory { DetailRow(label: "Problem type", value: category) }
+            if let code = diagnostics.errorCode { DetailRow(label: "Error code", value: code) }
+            Button(copied ? "Copied" : "Copy diagnostics") {
+                UIPasteboard.general.string = diagnostics.text
+                copied = true
+            }
+            .buttonStyle(QuietButtonStyle())
         }
     }
 }

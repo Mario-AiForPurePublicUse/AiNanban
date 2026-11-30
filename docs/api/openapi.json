@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AiNanBan telephone backend API",
-    "version": "0.1.0",
-    "summary": "Draft contract between the AiNanBan iPhone app, the telephone provider and the backend. Nothing here is implemented.",
-    "description": "This is a design contract written before any server exists. Operations carry `x-phase`, the milestone (B to F) in which they are built, and `x-verification` where behaviour of the telephone provider has not been confirmed against a real call. The real-time conversation WebSocket is not expressible in OpenAPI; see docs/api/README.md. Versioning: the path prefix is the major version (`/v1`); the `info.version` of this document is the contract version recorded in release/releases.json. While it is 0.x, breaking changes are allowed and are listed in CHANGELOG.md under Compatibility Changes."
+    "version": "0.2.0",
+    "summary": "Contract between the AiNanBan iPhone app, the telephone provider and the backend. The gateway in telephony/gateway implements the milestone B and E operations and the call-record operations of milestone F locally; none is deployed and none has talked to a real provider.",
+    "description": "This contract was written before any server existed and is now implemented locally by telephony/gateway. Operations carry `x-phase`, the milestone (B to F) in which they are built, and `x-verification` where behaviour of the telephone provider has not been confirmed against a real call. The real-time conversation WebSocket is not expressible in OpenAPI; see docs/api/README.md. Versioning: the path prefix is the major version (`/v1`); the `info.version` of this document is the contract version recorded in release/releases.json. While it is 0.x, breaking changes are allowed and are listed in CHANGELOG.md under Compatibility Changes."
   },
   "servers": [
     { "url": "https://api.dev.example.invalid", "description": "Development. A placeholder: no server exists and no domain has been chosen." }
@@ -82,7 +82,7 @@
         "type": "object",
         "required": ["code", "stage", "message", "requestId", "retryable"],
         "properties": {
-          "code": { "type": "string", "description": "Stable machine-readable code, for example unauthenticated, forbidden, not_found, idempotency_conflict, app_version_unsupported, rate_limited, usage_limit_reached, signature_invalid, profile_revoked, validation_failed, provider_error, internal_error." },
+          "code": { "type": "string", "description": "Stable machine-readable code, for example unauthenticated, forbidden, not_found, idempotency_conflict, version_conflict, payload_too_large, app_version_unsupported, rate_limited, usage_limit_reached, signature_invalid, profile_revoked, validation_failed, provider_error, internal_error, not_ready." },
           "stage": { "type": "string", "description": "Where it failed, for example authentication, validation, authorization, provider, storage." },
           "providerCode": { "type": ["string", "null"], "description": "The provider's own error code when the provider refused or failed, unmodified." },
           "message": { "type": "string", "description": "The reason, without credentials or personal content." },
@@ -187,6 +187,7 @@
           "version": { "type": "integer", "minimum": 1 },
           "updatedAt": { "type": "string", "format": "date-time" },
           "revoked": { "type": "boolean" },
+          "expiresAt": { "type": ["string", "null"], "format": "date-time", "description": "After this moment the whole profile is treated as if it did not exist. Null means it does not expire." },
           "items": { "type": "array", "items": { "$ref": "#/components/schemas/ProfileItem" } }
         }
       },
@@ -200,7 +201,8 @@
           "version": { "type": "integer", "minimum": 1 },
           "updatedAt": { "type": "string", "format": "date-time" },
           "revoked": { "type": "boolean", "description": "A revoked item is rejected when evaluating any new action." },
-          "value": { "type": "string", "maxLength": 2000 }
+          "value": { "type": "string", "maxLength": 2000 },
+          "expiresAt": { "type": ["string", "null"], "format": "date-time", "description": "After this moment the item is treated as if it did not exist. Null means it does not expire." }
         }
       },
       "VoipAccessToken": {
@@ -253,6 +255,21 @@
         "security": [],
         "responses": {
           "200": { "description": "Health.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/ready": {
+      "get": {
+        "tags": ["operations"],
+        "operationId": "getReadiness",
+        "summary": "Whether the service can take calls right now.",
+        "description": "Checks the database, the provider signing secret, the customer token verifier and that start-up recovery ran. Answers 503 `not_ready`, naming each failing check, when something is wrong. Unlike `/v1/health` it is for a deployment platform deciding whether to send traffic.",
+        "x-phase": "B",
+        "security": [],
+        "responses": {
+          "200": { "description": "Ready.", "content": { "application/json": { "schema": { "type": "object", "required": ["ready", "checks"], "properties": { "ready": { "type": "boolean" }, "checks": { "type": "object", "additionalProperties": { "type": "string" } } } } } } },
+          "503": { "$ref": "#/components/responses/Error" },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }

@@ -44,6 +44,8 @@ struct SettingsPreferences: Codable, Equatable {
     var briefing = BriefingReminder()
     /// The app version whose changes the customer has been shown. Nil until one is recorded.
     var lastAnnouncedVersion: String?
+    /// How long conversations are kept on this device.
+    var conversationRetention: ConversationRetention = .keep
 
     init() {}
 
@@ -54,6 +56,7 @@ struct SettingsPreferences: Codable, Equatable {
         hidesContentInAppSwitcher = try values.decodeIfPresent(Bool.self, forKey: .hidesContentInAppSwitcher) ?? true
         briefing = try values.decodeIfPresent(BriefingReminder.self, forKey: .briefing) ?? BriefingReminder()
         lastAnnouncedVersion = try values.decodeIfPresent(String.self, forKey: .lastAnnouncedVersion)
+        conversationRetention = try values.decodeIfPresent(ConversationRetention.self, forKey: .conversationRetention) ?? .keep
     }
 }
 

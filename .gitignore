@@ -12,3 +12,8 @@ telephony/.env*
 # Python bytecode from the release and telephone test suites
 __pycache__/
 *.pyc
+
+# The telephone gateway's local virtual environment (recreate it from telephony/gateway/requirements.txt)
+telephony/gateway/.venv/
+# Local gateway databases
+telephony/gateway/*.sqlite3*

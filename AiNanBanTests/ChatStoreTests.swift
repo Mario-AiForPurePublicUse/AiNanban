@@ -17,7 +17,7 @@ final class ChatStoreTests: XCTestCase {
         var downloader = ModelDownloader(storage: storage)
         downloader.makeConfiguration = { _ in StubProtocol.configuration() }
         intelligence = IntelligenceStore(
-            engine: engine, storage: storage, downloader: downloader,
+            engine: engine, runtime: .testingMLX, storage: storage, downloader: downloader,
             network: NetworkMonitor(startsMonitoring: false),
             recordDirectory: directory.appending(path: "Device", directoryHint: .isDirectory),
             catalog: [Fixture.model()],
@@ -27,7 +27,7 @@ final class ChatStoreTests: XCTestCase {
         await eventually { intelligence.isReady }
         await engine.configure(chunks: ["Hello ", "there."])
 
-        memory = MemoryStore()
+        memory = MemoryStore(directory: directory.appending(path: "Customer", directoryHint: .isDirectory))
         chat = ChatStore(intelligence: intelligence, assistant: AssistantStore(), profile: ProfileStore(), memory: memory)
     }
 
@@ -113,7 +113,7 @@ final class ChatStoreTests: XCTestCase {
     func testShowsTheRealReasonWhenTheModelIsNotReady() async {
         await intelligence.engine.unload()
         let blocked = IntelligenceStore(
-            engine: engine, storage: ModelStorage(root: directory.appending(path: "Empty", directoryHint: .isDirectory)),
+            engine: engine, runtime: .testingMLX, storage: ModelStorage(root: directory.appending(path: "Empty", directoryHint: .isDirectory)),
             network: NetworkMonitor(startsMonitoring: false),
             recordDirectory: directory.appending(path: "Device2", directoryHint: .isDirectory),
             catalog: [Fixture.model()],

@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-iOS%2018%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
-![Version](https://img.shields.io/badge/version-0.4.0-informational)
+![Version](https://img.shields.io/badge/version-0.5.0-informational)
 ![Status](https://img.shields.io/badge/status-pre--release-yellow)
 
 <img src="docs/images/welcome.png" alt="Welcome screen" width="190"> <img src="docs/images/onboarding.png" alt="Onboarding: Let's make me yours" width="190"> <img src="docs/images/local-model.png" alt="Installing the on-device model" width="190"> <img src="docs/images/home.png" alt="Home screen" width="190">
@@ -14,7 +14,7 @@
 </div>
 
 > [!NOTE]
-> AiNanBan is **pre-release (0.4.0)**. The on-device model code is written, compiles for iOS and is unit-tested, but real inference has not yet been run on a phone. See [Project status](#project-status) for exactly what works.
+> AiNanBan is **pre-release (0.5.0)**. The on-device model code is written, compiles for iOS and is unit-tested, but **real inference, voice and actions on a real Calendar have not yet been run on a phone**. The iOS Simulator runs a clearly labelled demonstration instead of the model. See [Project status](#project-status) for exactly what works.
 
 ## Contents
 
@@ -54,9 +54,12 @@ It is built for people who want an assistant that handles their time and communi
 - **Chat with streaming and Stop.** Once the model is installed, answers appear as they are written, can be stopped at any moment, and keep their context.
 - **Account protection.** Salted password hashing, Face ID, attempt limiting, a re-lock delay you choose, a privacy shield in the app switcher, and saved data that is never overwritten if it cannot be read.
 - **About and version history.** Settings → About AiNanBan shows the installed version and build, the state of the on-device model, and every release, newest first and available offline. After an update a What's New sheet shows what changed, once.
+- **Messaging.** A redesigned conversation screen with a floating glass message box (the system's Liquid Glass on iOS 26 and later, a plain material before that and under Reduce Transparency), saved conversations you can continue, review and delete, copy, read aloud, regenerate and stop. [docs/messaging.md](docs/messaging.md)
+- **Actions you approve.** The assistant can propose looking up a contact, reading your calendar and reminders, finding free time, and adding an event, reminder, commitment or callback note. A central permission engine decides what runs, what needs your approval and what is refused; each action is shown as a card, rechecked, verified afterwards and recorded in the Activity Center. A Schedule tab shows what is coming up. [docs/permissions.md](docs/permissions.md)
+- **Voice conversation.** Talk to the assistant and hear it answer sentence by sentence. Recognition runs on the iPhone only, the microphone is open only during a voice session, and nothing is acted on until you finish speaking. [docs/voice.md](docs/voice.md)
 - **A calm interface.** A warm, minimal design with an animated companion orb, light and dark appearance, Dynamic Type, and Reduce Motion support.
 
-**Planned** (see the [roadmap](#roadmap)): voice conversation, a permission engine and Activity Center, scheduling and email, Google and Microsoft connectors, commitment tracking, telephone screening, and cloud-backed accounts with Sign in with Apple, Google and Microsoft.
+**Planned** (see the [roadmap](#roadmap)): email, Google and Microsoft connectors, telephone screening (the gateway exists locally, nothing is connected), and cloud-backed accounts with Sign in with Apple, Google and Microsoft.
 
 ## Project status
 
@@ -64,12 +67,16 @@ It is built for people who want an assistant that handles their time and communi
 | --- | --- |
 | Accounts, Face ID, onboarding, Home, Settings, memory | Working |
 | Contacts, Calendar, Reminders (read only) and the daily briefing | Working |
-| Settings: profile, security, privacy and data, notifications, help and support, legal and licences | Working. Secretary authority modes are saved but not applied yet |
+| Settings: profile, security, privacy and data (including conversation retention), notifications, help and support, legal and licences | Working |
+| Messaging screen, saved conversations, action cards, Schedule, Activity Center | Working in the Simulator with sample data and in unit tests; the Simulator's actions never touch a real calendar |
+| Permission engine and the action pipeline | Unit-tested against in-memory services. **Not run against the real Calendar, Reminders or Contacts on a device** |
+| Voice conversation | Rules unit-tested with fakes; permission and failure paths seen in the Simulator. **Not run on a device** (recognition cannot run in the Simulator) |
 | Model install flow: device check, Wi-Fi gate, resumable verified download, repair | Working in unit tests and the simulator; real download not yet run |
-| On-device inference with MLX | Written, compiles for iOS (Metal Toolchain installed) and covered by tests with a fake engine. **Not yet run on a device** |
+| On-device inference with MLX | Written, compiles for iOS (Metal Toolchain installed), built and validated as a Release device build, and covered by tests with a fake engine. **Not yet run on a device.** The Simulator cannot run it and shows a labelled demonstration ([docs/development-environments.md](docs/development-environments.md)) |
+| Model qualification: 57 scenarios, evaluator, device runner | Built and self-checked; **never run against the model** ([docs/model-qualification.md](docs/model-qualification.md)) |
 | About AiNanBan, release history and What's New | Working in the simulator and unit tests |
-| Telephone secretary: architecture, decision records, call state machine, draft API contract, simulated provider | Designed and tested against **simulated** events only. No provider account, number, server or live call exists |
-| Voice conversation, permission engine, Activity Center, connectors beyond Apple (listed as unavailable), cloud accounts, telephony, a support server | Not built |
+| Telephone secretary: decision records, call state machine, API contract 0.2.0, and a FastAPI gateway | Built and tested locally against a **simulated** provider (186 tests, one run over a real loopback socket). No provider account, number, server or live call exists |
+| Connectors beyond Apple (listed as unavailable), cloud accounts, a support server, the Calls tab | Not built |
 
 Calls cannot be answered or screened by a third-party iOS app. Telephone screening, when built, will work through call forwarding to a provider-hosted number. Nothing is bought, subscribed, forwarded or called without explicit approval; the exact requirements for the first real call are in [docs/phase-b-requirements.md](docs/phase-b-requirements.md).
 
@@ -113,7 +120,7 @@ The full list of controls, how each is tested, and what is not covered yet is in
 | Toolchain | The **Metal Toolchain** component (MLX compiles GPU shaders) |
 | Phone | iPhone running **iOS 18** or later, about 1 GB of free storage, and about 3 GB of RAM for the model (an estimate, not yet measured) |
 | Network | Wi-Fi for the 767 MB model download |
-| Apple | A development team for signing; MLX needs a GPU, so real inference runs on a physical iPhone, not the simulator |
+| Apple | A development team for signing; MLX needs a GPU, so real inference runs on a physical iPhone, not the simulator (MLX aborts the process there, so the app never reaches it) |
 
 Swift packages (resolved automatically and pinned in `Package.resolved`):
 [mlx-swift](https://github.com/ml-explore/mlx-swift) 0.33,
@@ -147,7 +154,7 @@ Swift packages (resolved automatically and pinned in `Package.resolved`):
 
 6. **Check that the model works.** Settings → Local Intelligence should reach *Ready* and show the time to first words and speed. [docs/local-intelligence.md](docs/local-intelligence.md) has a full first-run checklist for a physical iPhone, including offline, interruption and memory checks.
 
-To try the interface without a model, run on an iOS Simulator. Everything except real inference works there.
+To try the interface without a model, run on an iOS Simulator: it answers with a scripted, clearly labelled demonstration and uses sample calendar data, so layout, history and approvals can be tried safely. Real inference, voice recognition and real calendar actions need a physical iPhone. [docs/development-environments.md](docs/development-environments.md) says what the owner needs to do to run on one.
 
 ## Project structure
 
@@ -157,19 +164,20 @@ AiNanBan/
 │   ├── AiNanBanApp.swift, AppRoot.swift, AppServices.swift   App entry, screen routing, composition root
 │   ├── Core/            PersistedValue (one value ↔ one JSON file), KeychainStore
 │   ├── Auth/            Account, session, Face ID, attempt limiting, privacy shield
-│   ├── Profile/ Assistant/ Memory/ Secretary/ Onboarding/    One store and its screens per concern
+│   ├── Profile/ Assistant/ Memory/ Secretary/ Onboarding/    One store and its screens per concern; Secretary/Actions holds the permission engine and action pipeline
 │   ├── Connectors/      Contacts, Calendar, Reminders and the daily briefing
-│   ├── Intelligence/    Model catalog, installer, MLX engine, retrieval, prompts, tool validation
+│   ├── Intelligence/    Model catalog, installer, runtime selection, MLX engine, Simulator demonstration engine, retrieval, prompts, tool validation
+│   ├── Messaging/ Voice/   Conversation screen, glass surfaces, action cards, history; voice conversation
 │   ├── Model/           ChatStore: streaming conversation with stop
 │   ├── Support/         Help and support: request, reference number, mail hand-off
 │   ├── Home/ Settings/ Theme/                                 Screens, settings screens, shared UI, motion
 │   ├── Assets.xcassets  App icon (temporary)
 │   ├── About/           About screen, release history, What's New, "What works today"
 │   └── Resources/       Licence texts and the generated ReleaseHistory.json
-├── AiNanBanTests/       Swift unit tests (152)
+├── AiNanBanTests/       Swift unit tests (393), and Qualification/ (model scenarios and runner)
 ├── release/             releases.json: the only hand-edited release record
-├── scripts/             release.py (validate and generate), its tests, the pre-commit hook
-├── telephony/           Call state machine spec, reference logic and simulator (Python), env template
+├── scripts/             release.py, check_repo.py, validate_build.py, their tests, the pre-commit hook
+├── telephony/           Call state machine spec, FastAPI gateway and its tests (Python), env template
 ├── docs/                Documentation, decision records (adr/), API contract (api/), screenshots
 ├── CHANGELOG.md         Generated from release/releases.json
 └── README.md
@@ -191,10 +199,10 @@ They cover the model catalog and device selection, resumable downloads and retri
 The release tooling and the telephone reference logic are tested with Python's standard library (no installs):
 
 ```bash
-python3 scripts/release.py check
-python3 -m unittest discover -s scripts
-python3 -m unittest discover -s telephony/gateway
+python3 scripts/check_repo.py     # release data, doc links, secret scan, script tests, gateway tests
 ```
+
+The gateway's tests need its own environment (`python3 -m venv telephony/gateway/.venv`, then `pip install -r telephony/gateway/requirements.txt`); the check fails and says so if it is missing.
 
 Not covered by automated tests: real model inference, latency and battery on a device, the sign-in screens, and anything involving a real telephone provider. Manual simulator checks are listed in [docs/onboarding.md](docs/onboarding.md) and the full picture, including what is unverified, in [docs/testing.md](docs/testing.md).
 

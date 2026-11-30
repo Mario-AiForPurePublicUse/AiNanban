@@ -2,7 +2,7 @@ import Contacts
 import ContactsUI
 import SwiftUI
 
-private let preferencesFooter = "Saved on this device. I'll apply these once call and request handling is available."
+private let preferencesFooter = "Saved on this device. Your authority mode and approvals decide what I do for you today. The timing and interruption choices apply to calls, which aren't handled yet."
 
 /// When the secretary steps in, interrupts, or offers an appointment instead.
 struct SecretaryTimingPanel: View {

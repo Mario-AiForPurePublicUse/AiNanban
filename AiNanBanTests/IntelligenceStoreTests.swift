@@ -27,6 +27,7 @@ final class IntelligenceStoreTests: XCTestCase {
         downloader.makeConfiguration = { _ in StubProtocol.configuration() }
         return IntelligenceStore(
             engine: engine,
+            runtime: .testingMLX,
             storage: storage,
             downloader: downloader,
             network: network,

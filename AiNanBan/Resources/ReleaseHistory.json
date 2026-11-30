@@ -2,6 +2,46 @@
   "schema": 1,
   "releases": [
     {
+      "version": "0.5.0",
+      "build": 5,
+      "released": true,
+      "date": "2026-11-29",
+      "title": "Messaging, actions and voice",
+      "summary": "A redesigned messaging screen with saved conversations, action cards you approve, an Activity Center and a Schedule tab, voice conversations, and plain explanations of what the on-device model is doing.",
+      "features": [
+        "A new messaging screen: a floating message box and controls that use the system's glass look on iOS 26 and later, a plain readable look on earlier versions and whenever Reduce Transparency is on, and a scroll that only follows a reply while you are already reading the end of it.",
+        "Conversations are kept on this iPhone, so you can continue one, start a new one, review them and delete them. Choose how long they are kept in Settings, under Privacy and data, or choose not to save them.",
+        "Copy a message, have an answer read aloud, ask for a new answer, or stop an answer while it is being written. A new answer never repeats an action the first one already led to.",
+        "Action cards in the conversation for looking up a contact, seeing your calendar or reminders, finding free time, adding an event or a reminder, tracking a commitment and noting a callback. Each card shows exactly what will happen, asks for your approval when it should, and afterwards shows what was checked.",
+        "Your Restricted, Balanced and Proactive choice, the master switch and your approval choices now decide what the assistant may do. Nothing is added to your calendar or reminders without the permission that choice requires.",
+        "An Activity Center that records everything the assistant was asked to do and what became of it, including anything that was interrupted and could not be confirmed.",
+        "A Schedule tab with your upcoming events and reminders, the commitments you asked it to track, callbacks, and anything waiting for your approval.",
+        "Voice conversations: talk to the assistant and hear its answer, sentence by sentence. Speech recognition runs on the iPhone only, the microphone is on only while a voice conversation is open, and you can mute it, interrupt it or end it at any time.",
+        "Memory notes show whether you confirmed them or the assistant guessed them."
+      ],
+      "improvements": [
+        "Settings explains the real state of the on-device model: whether it is installed, checked, loaded and able to run on this iPhone, with a diagnostics list you can read.",
+        "A model download that was already checked is kept, and the app re-checks its files without downloading them again.",
+        "Your data export now includes your saved conversations."
+      ],
+      "fixes": [
+        "Fixed a misleading model error that could appear when trying the app in the iOS Simulator. The Simulator now runs a clearly labelled demonstration with sample data, and a build for a real iPhone cannot contain it.",
+        "Fixed the Return key in the message box showing Send while it added a new line."
+      ],
+      "compatibility": [
+        "Conversations are now saved on the iPhone. Earlier versions never saved them, so there is nothing to carry over.",
+        "Memory saved by earlier versions is shown as entered by you."
+      ],
+      "limitations": [
+        "The on-device model has still not been run on a physical iPhone, so how well it answers and how fast, and how much memory and battery it uses, are unmeasured.",
+        "Voice conversations have not been tried on a physical iPhone, and speech recognition does not work in the iOS Simulator.",
+        "Adding events, reminders and notes has only been tested with sample data, not against a real Calendar or Reminders on a device.",
+        "Calls are not handled yet, and the Calls tab is still a placeholder.",
+        "The model download still pauses when the app is in the background.",
+        "Your account still exists only on this iPhone."
+      ]
+    },
+    {
       "version": "0.4.0",
       "build": 4,
       "released": true,

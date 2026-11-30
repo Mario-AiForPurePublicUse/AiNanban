@@ -23,6 +23,11 @@ struct AiNanBanApp: App {
                 .environment(services.notifier)
                 .environment(services.intelligence)
                 .environment(services.whatsNew)
+                .environment(services.actions)
+                .environment(services.commitments)
+                .environment(services.schedule)
+                .environment(services.conversations)
+                .environment(services.voice)
                 .tint(Theme.accent)
                 // Frees the model's memory when iOS asks for it; it reloads on the next message.
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
@@ -32,8 +37,11 @@ struct AiNanBanApp: App {
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     if phase == .active, services.auth.phase == .active { services.intelligence.resumeIfApproved() }
                 }
-                .onChange(of: services.auth.phase) { _, phase in
-                    if phase == .active { services.intelligence.resumeIfApproved() }
+                .onChange(of: services.auth.phase, initial: true) { _, phase in
+                    if phase == .active {
+                        services.intelligence.resumeIfApproved()
+                        Task { await services.adoptAccountData() }
+                    }
                 }
         }
     }

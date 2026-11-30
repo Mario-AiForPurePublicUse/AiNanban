@@ -7,8 +7,16 @@
 	<key>NSContactsUsageDescription</key>
 	<string>AiNanBan lets you choose priority contacts from your address book. Your contacts stay on this device.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>AiNanBan reads today's appointments to brief you on your day. Your calendar stays on this device.</string>
+	<string>AiNanBan reads your appointments to brief you, to find free times, and to add events you approve. Your calendar stays on this device.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>AiNanBan adds appointments you approve to your calendar. This permission does not let it read your calendar.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>AiNanBan listens only while you are in a voice conversation with your assistant.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>AiNanBan turns your speech into text during a voice conversation, on your iPhone only: your audio is never sent to a server. If your language cannot be recognised on the iPhone, voice stays off and you can use text.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>AiNanBan reads what is due today to brief you on your day. Your reminders stay on this device.</string>
+	<string>AiNanBan reads what is due to brief you, and adds reminders you approve. Your reminders stay on this device.</string>
 </dict>
 </plist>

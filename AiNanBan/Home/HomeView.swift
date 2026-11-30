@@ -13,13 +13,11 @@ struct HomeView: View {
     @Environment(OnboardingStore.self) private var onboarding
     @Environment(DigestStore.self) private var digest
     @Environment(IntelligenceStore.self) private var intelligence
+    @Environment(ActionCenter.self) private var actions
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var showConversation = false
     @State private var setupSection: SetupSection?
-
-    /// Nothing records activity yet, so this is always empty.
-    private let recentActivity: [ActivityItem] = []
 
     private var ownerName: String {
         let preferred = assistant.value.addressUserAs.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -62,7 +60,7 @@ struct HomeView: View {
                     onChooseConnections: { setupSection = .connectors }
                 )
                 .staggeredAppear(4)
-                RecentActivityCard(items: recentActivity, onSeeAll: onSeeAllActivity)
+                RecentActivityCard(records: Array(actions.records.prefix(3)), onSeeAll: onSeeAllActivity)
                     .staggeredAppear(5)
             }
             .padding(.horizontal, 20)

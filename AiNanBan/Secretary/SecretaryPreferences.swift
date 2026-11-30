@@ -115,8 +115,9 @@ enum AuthorityMode: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// How the owner wants the secretary to behave. These are saved on this device now and will be
-/// applied once call and request handling exists; nothing enforces them yet.
+/// How the owner wants the secretary to behave. The authority mode, the master switch and the
+/// approval choices are enforced by `PermissionEngine` for every action. The timing, interruption and
+/// sharing choices are for calls, which are not handled yet.
 struct SecretaryPreferences: Codable, Equatable {
     /// The master switch: when off the secretary does nothing on its own.
     var isActive = true

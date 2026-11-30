@@ -19,6 +19,10 @@ actor MLXInferenceEngine: InferenceEngine {
 
     func load(from directory: URL) async throws {
         if container != nil { return }
+        // MLX aborts the whole process on the iOS Simulator (its Metal backend finds no device name),
+        // and an abort cannot be caught. Refuse before any MLX call. The selection logic should never
+        // get here on a simulator; this is the last line of defence.
+        guard ExecutionEnvironment.current == .physicalDevice else { throw EngineError.runtimeUnavailable(.simulator) }
         // A small buffer cache keeps memory low on iPhone; the model weights themselves are not cached here.
         Memory.cacheLimit = 24 * 1024 * 1024
         do {
@@ -31,6 +35,8 @@ actor MLXInferenceEngine: InferenceEngine {
     }
 
     func unload() {
+        // Nothing was loaded, so there is no cache to clear. Clearing it would initialise Metal.
+        guard container != nil else { return }
         container = nil
         Memory.clearCache()
     }

@@ -10,8 +10,26 @@ Related: [architecture](architecture.md) · [API contract and message formats](a
 | --- | --- |
 | Call state machine specification (`telephony/spec/call-state-machine.json`, 0.1.0) | Written |
 | Reference implementation, simulated provider and 33 tests (`telephony/gateway/`) | Built, run with simulated events only. Not evidence of real-world behaviour |
-| Draft API contract (`docs/api/openapi.json`, 0.1.0) | Written, checked against the specification by tests |
-| Gateway, hosted model, provider account, number, VoIP client, Calls tab | Not started |
+| FastAPI gateway (`telephony/gateway/ainanban_gateway`): signature-verified webhooks, the conversation over WebSocket, SQLite persistence, deadlines and recovery, idempotency, rate limits, the Telephone Secretary Profile, a deterministic scripted secretary | **Built locally in 0.5.0.** 153 further tests, including a run over a real loopback socket. **No provider has been contacted** ([README](../telephony/gateway/README.md)) |
+| API contract (`docs/api/openapi.json`, 0.2.0) | Written, checked against the specification and against the gateway's routes by tests |
+| Hosted model, provider account, number, VoIP client, Calls tab, deployment | Not started |
+
+## Gateway acceptance (local, simulated)
+
+What was run, all in this repository with a made-up signing secret and no external network:
+
+| Scenario | Result |
+| --- | --- |
+| Incoming call to a customer's number: signed webhook, instructions that start the conversation, call recorded in `received`, the same call delivered twice | Passed (one record, the same instructions) |
+| Forged, unsigned, re-targeted or tampered requests, including a proxy that rewrites `Host` | All refused with `signature_invalid`, nothing stored |
+| Unknown number, paused or suspended customer, minutes used up | Rejected or sent to the fallback route |
+| A whole call: greeting, name and reason, callback number, confirmation, message and callback follow-ups, call ended by the provider with a duration | Passed, also over a real loopback socket with uvicorn |
+| Interruption mid-reply, a split utterance, a dropped connection resumed by a new one, a failing intelligence, the conversation limit | Passed |
+| Transfer: request, hand-off, dial instructions, ringing, answered, failed and returned to the secretary, limit of two | Passed against simulated provider callbacks |
+| Restart: a call and its conversation continue; replayed events stay duplicates; overdue deadlines fire at start | Passed with a temporary database file |
+| A scam-looking caller, an emergency, a question the profile does not answer, a revoked item mid-call | Passed |
+
+These show the gateway's logic is consistent and its failures are reported honestly. **They are not evidence of how a real provider, carrier or caller behaves**; every statement above about the provider's parameters, ordering, retries and handshake signing stays *unverified* until milestone B.
 
 ## Operating modes
 
@@ -70,7 +88,7 @@ received ─▶ connected ─▶ conversing ─┬─▶ ending ─────�
 
 ## Real-time conversation
 
-Documented provider behaviour the design relies on: the provider transcribes the caller and speaks our text; it detects the end of a turn; the caller can interrupt; an `interrupt` message reports what had been spoken; text can be streamed token by token. The gateway must cancel generation and speech that an interruption made obsolete, keep track of what the caller actually heard, recover from misunderstood speech, handle silence, and fail gracefully. None of this is implemented, and latency, interruption quality and recognition accuracy are unmeasured.
+Documented provider behaviour the design relies on: the provider transcribes the caller and speaks our text; it detects the end of a turn; the caller can interrupt; an `interrupt` message reports what had been spoken; text can be streamed token by token. The gateway cancels generation and speech that an interruption made obsolete, keeps what the caller actually heard, and continues a call over a reconnection: implemented and tested with simulated messages ([gateway README](../telephony/gateway/README.md#the-conversation)). Silence handling is not implemented, and latency, interruption quality and recognition accuracy are unmeasured.
 
 ## VoIP registration and transfer
 

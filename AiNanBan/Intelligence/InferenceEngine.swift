@@ -33,6 +33,8 @@ enum GenerationEvent: Sendable {
 enum EngineError: LocalizedError {
     case notLoaded
     case loadFailed(stage: String, underlying: String)
+    /// The real runtime cannot run in this environment. Thrown before any MLX call is made.
+    case runtimeUnavailable(RuntimeUnavailability)
 
     var errorDescription: String? {
         switch self {
@@ -40,6 +42,8 @@ enum EngineError: LocalizedError {
             "No language model is loaded."
         case let .loadFailed(stage, underlying):
             "Loading the language model failed while \(stage): \(underlying)"
+        case let .runtimeUnavailable(reason):
+            reason.explanation
         }
     }
 }

@@ -19,16 +19,17 @@ struct WorksTodayScreen: View {
         Capability(title: "Your data", detail: "Export a copy, clear the conversation or memory, or delete the account."),
         Capability(title: "On-device conversation", detail: "A text chat answered by a language model that runs inside this app, with no cloud. It installs from onboarding or Settings → Local Intelligence."),
         Capability(title: "About and version history", detail: "The installed version, the state of the on-device assistant, and every release, available offline."),
+        Capability(title: "Reminders, events and notes for you", detail: "The assistant can look at your calendar and reminders, find free time, and add events, reminders, commitments and callback notes. In Restricted mode it asks first; Balanced and Proactive let routine things through. Every result is checked, and what happened is in the Activity Center."),
+        Capability(title: "Conversation history", detail: "Conversations are kept on this iPhone for as long as you choose, and you can review, continue, copy, read aloud and delete them."),
+        Capability(title: "Voice conversation", detail: "Talk to the assistant and hear it answer. Recognition runs on the iPhone only and the microphone is on only while a voice conversation is open. It has not been checked on a physical iPhone yet, and it needs a language the iPhone can recognise on its own."),
     ]
 
     private let planned = [
         Capability(title: "Handling calls", detail: "iOS doesn't let apps answer or intercept calls, so this needs a different approach."),
-        Capability(title: "Voice conversation", detail: "Speaking to the assistant isn't built. The chat is text."),
-        Capability(title: "Acting on your preferences", detail: "Secretary preferences and the Restricted, Balanced and Proactive modes are saved, but nothing applies them yet because the assistant can't act yet."),
-        Capability(title: "Scheduling and email for you", detail: "Booking appointments, drafting and sending email on your behalf isn't built."),
+        Capability(title: "Email for you", detail: "Drafting and sending email on your behalf isn't built."),
+        Capability(title: "Handling requests when you are busy", detail: "The timing preferences (when to step in, who may interrupt) are saved but only apply to calls, which aren't handled yet."),
         Capability(title: "Google, Microsoft and Files", detail: "Shown in Connectors as unavailable. They need sign-in services that aren't set up."),
         Capability(title: "Cloud account", detail: "Accounts live only on this iPhone today. Sign in with Apple, Google or Microsoft needs an account server that isn't built."),
-        Capability(title: "Recent activity", detail: "Nothing records activity yet, so Home shows none."),
     ]
 
     var body: some View {

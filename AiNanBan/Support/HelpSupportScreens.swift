@@ -75,6 +75,8 @@ struct SupportFormScreen: View {
         case .failed: "install failed"
         case .unsupported: "not supported on this iPhone"
         case .needsConfirmation, .checking: "not installed"
+        case .runtimeUnavailable: "not available on this device"
+        case .demonstration: "simulator demonstration mode (no language model)"
         }
     }
 

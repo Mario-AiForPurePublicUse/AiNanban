@@ -6,6 +6,12 @@
 | [architecture.md](architecture.md) | How the system is structured, what each module owns, where data flows and is stored, where permissions are enforced |
 | [adr/](adr/README.md) | Why the hard-to-reverse decisions were made, and what is still proposed |
 | [api/](api/README.md) | The backend contract: endpoints, message formats, errors, retries, compatibility. [openapi.json](api/openapi.json) is the machine-readable part |
+| [permissions.md](permissions.md) | What the assistant may do: the permission matrix, the tool definitions, and the action lifecycle with approval, verification and recovery |
+| [messaging.md](messaging.md) | The conversation screen: glass and its fallbacks, history, action cards, accessibility, what was and was not verified |
+| [voice.md](voice.md) | Voice conversation: the rules, states, what runs in the Simulator and what needs a device |
+| [persistence.md](persistence.md) | What is stored, versions and migrations, account isolation, retention |
+| [development-environments.md](development-environments.md) | Simulator versus physical iPhone, how the engine is chosen, build validation, what the owner must do to run on a device |
+| [model-qualification.md](model-qualification.md) | The scenarios and thresholds for judging the pinned model, and the (empty) results |
 | [telephony.md](telephony.md) | The telephone secretary: operating modes, call handling, the call state machine, transfer, failure handling, costs, device tests |
 | [phase-b-requirements.md](phase-b-requirements.md) | What the first real telephone test needs and the decisions it waits for |
 | [security.md](security.md) | Controls by stage, the telephone threat model, permission model, credentials, retention, recording, disclosures |

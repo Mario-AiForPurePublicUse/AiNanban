@@ -156,3 +156,23 @@ class CallSession:
 
 def _snake(name: str) -> str:
     return "".join(f"_{c.lower()}" if c.isupper() else c for c in name)
+
+
+def restore(
+    call_id: str, *, state: str, transfer: str, transfer_attempts: int, handoff_confirmed: bool,
+    seen_event_ids: list[str] = (), spec: dict | None = None,
+) -> CallSession:
+    """Rebuilds a call from what was saved, so a restarted gateway continues exactly where it stopped.
+
+    `seen_event_ids` are the idempotency keys already applied, oldest first, so an event delivered
+    again after the restart is still recognised as a duplicate.
+    """
+    session = CallSession(call_id, spec=spec) if spec is not None else CallSession(call_id)
+    if state not in session.spec["states"]:
+        raise ValueError(f"saved state {state!r} is not in the specification")
+    session.state = state
+    session.transfer = transfer
+    session.transfer_attempts = transfer_attempts
+    session.handoff_confirmed = handoff_confirmed
+    session._seen_ids.extend(seen_event_ids)
+    return session

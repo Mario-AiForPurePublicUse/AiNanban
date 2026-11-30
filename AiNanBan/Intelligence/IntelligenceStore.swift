@@ -7,6 +7,7 @@ struct IntelligenceFailure: Equatable, Sendable {
     let stage: String
     let code: String
     let message: String
+    var category: FailureCategory = .other
 
     var summary: String { "\(stage) failed (\(code)): \(message)" }
 }
@@ -60,11 +61,23 @@ enum IntelligencePhase: Equatable {
     case testing
     case ready(InferenceTestResult)
     case failed(IntelligenceFailure)
+    /// The real runtime cannot run here (a device without Metal). Nothing is downloaded or loaded.
+    case runtimeUnavailable(RuntimeUnavailability)
+    /// The simulator's development demonstration engine is active. It is not a language model.
+    case demonstration(RuntimeUnavailability)
 
     /// The owner has not started anything yet.
     var isUnstarted: Bool {
         switch self {
-        case .checking, .unsupported, .needsConfirmation: true
+        case .checking, .unsupported, .needsConfirmation, .runtimeUnavailable, .demonstration: true
+        default: false
+        }
+    }
+
+    /// A conversation can be held: the real model is ready, or the labelled demonstration engine is active.
+    var canConverse: Bool {
+        switch self {
+        case .ready, .demonstration: true
         default: false
         }
     }
@@ -107,6 +120,11 @@ final class IntelligenceStore {
 
     let engine: any InferenceEngine
     let network: NetworkMonitor
+    /// What can run here, decided before anything is downloaded or loaded.
+    let runtime: InferenceRuntime
+    /// What the installed files have been shown to be. Separate from whether the model can be loaded.
+    private(set) var integrity = IntegrityState.notChecked
+    private(set) var isVerifyingFiles = false
 
     @ObservationIgnored private let record: PersistedValue<IntelligenceRecord>
     @ObservationIgnored private let storage: ModelStorage
@@ -118,7 +136,8 @@ final class IntelligenceStore {
     @ObservationIgnored private static let logger = Logger(subsystem: "com.ainanban.AiNanBan", category: "intelligence")
 
     init(
-        engine: any InferenceEngine = MLXInferenceEngine(),
+        engine: (any InferenceEngine)? = nil,
+        runtime: InferenceRuntime = .current,
         storage: ModelStorage = ModelStorage(),
         downloader: ModelDownloader? = nil,
         network: NetworkMonitor = NetworkMonitor(),
@@ -127,7 +146,8 @@ final class IntelligenceStore {
         capability: @escaping @Sendable () throws -> DeviceCapability = DeviceCapability.current
     ) {
         self.catalog = catalog
-        self.engine = engine
+        self.runtime = runtime
+        self.engine = engine ?? InferenceEngineFactory.make(for: runtime)
         self.storage = storage
         self.downloader = downloader ?? ModelDownloader(storage: storage)
         self.network = network
@@ -163,11 +183,20 @@ final class IntelligenceStore {
     /// Works out where things stand from the files on disk and the saved record.
     func evaluate() {
         usedBytes = storage.usedBytes()
+        // Can the real model run here at all? Decide before downloading or loading anything. Model
+        // files that are already installed and verified are left exactly as they are: an unsupported
+        // runtime is not a reason to delete or fetch them again.
+        if let unavailable = runtime.unavailability {
+            selection = (try? capability()).map { ModelSelector.select(from: catalog, device: $0) }
+            if record.value.installed != nil { integrity = .verifiedAtInstall }
+            phase = runtime.isDemonstration ? .demonstration(unavailable) : .runtimeUnavailable(unavailable)
+            return
+        }
         let device: DeviceCapability
         do {
             device = try capability()
         } catch {
-            phase = .failed(IntelligenceFailure(stage: "checking this device", code: Self.code(error), message: error.localizedDescription))
+            phase = .failed(IntelligenceFailure(stage: "checking this device", code: Self.code(error), message: error.localizedDescription, category: .storage))
             return
         }
         let selected = ModelSelector.select(from: catalog, device: device)
@@ -176,6 +205,7 @@ final class IntelligenceStore {
         if let installed = record.value.installed,
            let model = catalog.first(where: { $0.id == installed.modelID && $0.revision == installed.revision }),
            storage.isInstalled(model) {
+            integrity = .verifiedAtInstall
             if let test = record.value.lastTest, test.modelID == model.id, test.revision == model.revision {
                 phase = .ready(test)
             } else {
@@ -195,7 +225,7 @@ final class IntelligenceStore {
 
     /// Called when the app becomes active with a signed-in owner: picks an agreed download back up.
     func resumeIfApproved() {
-        guard job == nil else { return }
+        guard runtime.supportsRealInference, job == nil else { return }
         guard let selected = selection, selected.compatibility == .compatible,
               record.value.approvedModelID == selected.model.id, record.value.installed == nil else { return }
         switch phase {
@@ -206,7 +236,7 @@ final class IntelligenceStore {
 
     /// The owner agreed to the download.
     func confirmInstall(allowingCellular: Bool = false) {
-        guard let selected = selection, selected.compatibility == .compatible else { return }
+        guard runtime.supportsRealInference, let selected = selection, selected.compatibility == .compatible else { return }
         record.value.approvedModelID = selected.model.id
         record.value.allowsCellular = allowingCellular
         start(.install)
@@ -225,24 +255,24 @@ final class IntelligenceStore {
     }
 
     func resume() {
-        guard job == nil else { return }
+        guard runtime.supportsRealInference, job == nil else { return }
         start(.install)
     }
 
     func retry() {
-        guard job == nil else { return }
+        guard runtime.supportsRealInference, job == nil else { return }
         start(record.value.installed == nil ? .install : .proveInstalled)
     }
 
     /// Re-reads every installed file and compares it with its pinned hash. Replaces any that fail.
     func repair() {
-        guard job == nil else { return }
+        guard runtime.supportsRealInference, job == nil else { return }
         start(.repair)
     }
 
     /// Deletes the model and downloads it again.
     func reinstall() {
-        guard job == nil, let selected = selection else { return }
+        guard runtime.supportsRealInference, job == nil, let selected = selection else { return }
         Task {
             await engine.unload()
             isLoadedInMemory = false
@@ -279,12 +309,17 @@ final class IntelligenceStore {
 
     /// Runs the test inference again.
     func runTest() {
-        guard job == nil else { return }
+        guard runtime.supportsRealInference, job == nil else { return }
         start(.proveInstalled)
     }
 
     /// The engine, loaded, for a conversation. Throws a plain explanation when the model is not ready.
     func readyEngine() async throws -> any InferenceEngine {
+        if case .demonstration = phase {
+            // The demonstration engine needs no files.
+            try await engine.load(from: FileManager.default.temporaryDirectory)
+            return engine
+        }
         guard case .ready = phase, let model = installedModel else {
             throw IntelligenceError.notReady(Self.notReadyExplanation(phase))
         }
@@ -358,7 +393,7 @@ final class IntelligenceStore {
         // Large downloads wait for Wi-Fi unless the owner allowed cellular.
         while !network.isOnline || (!network.isUnmetered && !record.value.allowsCellular) {
             phase = network.isOnline ? .waitingForWiFi : .failed(IntelligenceFailure(
-                stage: "waiting for a connection", code: "offline", message: "This iPhone is offline. The download continues when it reconnects."
+                stage: "waiting for a connection", code: "offline", message: "This iPhone is offline. The download continues when it reconnects.", category: .network
             ))
             try await Task.sleep(for: .seconds(2))
         }
@@ -382,6 +417,7 @@ final class IntelligenceStore {
 
         phase = .verifying("all files")
         try storage.promote(model)
+        integrity = .verifiedAtInstall
         markInstalled(model)
     }
 
@@ -417,7 +453,10 @@ final class IntelligenceStore {
         do {
             try await engine.load(from: storage.installDirectory(for: model))
         } catch {
-            throw IntelligenceFailure(stage: "loading the model", code: Self.code(error), message: Self.describe(error))
+            throw IntelligenceFailure(
+                stage: "loading the model", code: Self.code(error), message: Self.describe(error),
+                category: (error as? EngineError).flatMap { if case .runtimeUnavailable = $0 { FailureCategory.runtime } else { nil } } ?? .modelLoading
+            )
         }
         isLoadedInMemory = true
         let loadSeconds = loadStart.duration(to: .now).totalSeconds
@@ -439,13 +478,14 @@ final class IntelligenceStore {
                 }
             }
         } catch {
-            throw IntelligenceFailure(stage: "running the test inference", code: Self.code(error), message: Self.describe(error))
+            throw IntelligenceFailure(stage: "running the test inference", code: Self.code(error), message: Self.describe(error), category: .inference)
         }
         try Task.checkCancellation()
         guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, metrics.generatedTokens > 0 else {
             throw IntelligenceFailure(
                 stage: "running the test inference", code: "empty-reply",
-                message: "The model loaded but produced no text (\(metrics.generatedTokens) tokens, stop reason \(metrics.stopReason.rawValue))."
+                message: "The model loaded but produced no text (\(metrics.generatedTokens) tokens, stop reason \(metrics.stopReason.rawValue)).",
+                category: .inference
             )
         }
 
@@ -505,9 +545,9 @@ final class IntelligenceStore {
         case let failure as IntelligenceFailure:
             return failure
         case let transfer as TransferFailure:
-            return IntelligenceFailure(stage: "downloading \(transfer.file)", code: transfer.code, message: transfer.detail)
+            return IntelligenceFailure(stage: "downloading \(transfer.file)", code: transfer.code, message: transfer.detail, category: .network)
         case let integrity as IntegrityFailure:
-            return IntelligenceFailure(stage: "verifying \(integrity.file)", code: "sha256-mismatch", message: integrity.localizedDescription)
+            return IntelligenceFailure(stage: "verifying \(integrity.file)", code: "sha256-mismatch", message: integrity.localizedDescription, category: .integrity)
         default:
             return IntelligenceFailure(stage: "installing the model", code: code(error), message: describe(error))
         }
@@ -524,6 +564,7 @@ final class IntelligenceStore {
         case .verifying, .loading, .testing: "The on-device model is getting ready."
         case .ready: "The on-device model is ready."
         case let .failed(failure): "Setting up the on-device model failed: \(failure.summary)"
+        case let .runtimeUnavailable(reason), let .demonstration(reason): reason.explanation
         }
     }
 }
@@ -532,4 +573,140 @@ extension IntelligenceFailure: Error {}
 
 private extension Duration {
     var totalSeconds: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
+}
+
+// MARK: - Integrity and diagnostics
+
+/// What the installed files have been shown to be. Independent of whether the model can be loaded.
+enum IntegrityState: Equatable, Sendable {
+    case notChecked
+    /// Every file matched its pinned SHA-256 before it was given its final name.
+    case verifiedAtInstall
+    case verified(Date)
+    case failed(files: [String])
+
+    var title: String {
+        switch self {
+        case .notChecked: "Not checked"
+        case .verifiedAtInstall: "Verified when installed"
+        case let .verified(date): "Verified \(date.formatted(date: .abbreviated, time: .shortened))"
+        case let .failed(files): "Failed: \(files.joined(separator: ", "))"
+        }
+    }
+}
+
+/// Everything needed to understand the on-device intelligence state, without personal data and
+/// without file paths. Safe to show and to copy into a support request when the owner chooses.
+struct IntelligenceDiagnostics: Equatable, Sendable {
+    var appVersion: String
+    var build: String
+    var environment: String
+    var engine: String
+    var runtime: String
+    var modelIdentifier: String
+    var modelRevision: String
+    var download: String
+    var integrity: String
+    var load: String
+    var readiness: String
+    var errorCategory: String?
+    var errorCode: String?
+
+    var text: String {
+        var lines = [
+            "AiNanBan \(appVersion) (build \(build))",
+            "Environment: \(environment)",
+            "Engine: \(engine)",
+            "Runtime: \(runtime)",
+            "Model: \(modelIdentifier)",
+            "Revision: \(modelRevision)",
+            "Download: \(download)",
+            "Integrity: \(integrity)",
+            "Load: \(load)",
+            "Readiness: \(readiness)",
+        ]
+        if let errorCategory { lines.append("Error category: \(errorCategory)") }
+        if let errorCode { lines.append("Error code: \(errorCode)") }
+        return lines.joined(separator: "\n")
+    }
+}
+
+extension IntelligenceStore {
+    var canConverse: Bool { phase.canConverse }
+
+    /// Re-hashes the installed files. Works wherever the files exist, including where the model cannot
+    /// be loaded, and changes nothing on disk.
+    func verifyInstalledFiles() {
+        guard job == nil, let model = installedModel else { return }
+        isVerifyingFiles = true
+        Task {
+            defer { isVerifyingFiles = false }
+            do {
+                let corrupt = try await storage.corruptFiles(in: model, directory: storage.installDirectory(for: model))
+                integrity = corrupt.isEmpty ? .verified(.now) : .failed(files: corrupt.map(\.file))
+            } catch {
+                integrity = .failed(files: ["could not read files: \(error.localizedDescription)"])
+            }
+        }
+    }
+
+    var diagnostics: IntelligenceDiagnostics {
+        let model = installedModel ?? selection?.model
+        let failure: IntelligenceFailure? = if case let .failed(value) = phase { value } else { nil }
+        let compatibilityCategory: FailureCategory? = switch selection?.compatibility {
+        case .notEnoughMemory?: .memory
+        case .notEnoughStorage?: .storage
+        default: nil
+        }
+        let category: FailureCategory? = failure?.category
+            ?? runtime.unavailability?.category
+            ?? compatibilityCategory
+
+        let download: String
+        if let model, storage.isInstalled(model) {
+            download = "Complete (\(model.downloadBytes.formatted(.byteCount(style: .file))))"
+        } else if let model, storage.stagedBytes(for: model) > 0 {
+            download = "Partial (\(storage.stagedBytes(for: model).formatted(.byteCount(style: .file))) of \(model.downloadBytes.formatted(.byteCount(style: .file))))"
+        } else {
+            download = "Not started"
+        }
+
+        let runtimeText: String = switch runtime.unavailability {
+        case .simulator?: "Unavailable: the simulator cannot run the on-device model"
+        case .noMetalDevice?: "Unavailable: no Metal device"
+        case nil: "Available"
+        }
+        let loadText: String = runtime.supportsRealInference ? (isLoadedInMemory ? "Loaded" : "Not loaded") : "Not applicable in this environment"
+        let readiness: String = switch phase {
+        case .ready: "Inference ready"
+        case .demonstration: "Demonstration mode (no language model)"
+        case .runtimeUnavailable: "Runtime unavailable"
+        case .unsupported: "Model incompatible with this device"
+        case .failed: "Needs attention"
+        case .checking: "Checking"
+        case .needsConfirmation: "Waiting for the download to be approved"
+        case .waitingForWiFi: "Waiting for Wi-Fi"
+        case .downloading: "Downloading"
+        case .paused: "Download paused"
+        case .verifying: "Verifying files"
+        case .loading: "Loading the model"
+        case .testing: "Testing the model"
+        }
+
+        return IntelligenceDiagnostics(
+            appVersion: AppInfo.version,
+            build: AppInfo.build,
+            environment: runtime.environment.title,
+            engine: runtime.engineKind.title,
+            runtime: runtimeText,
+            modelIdentifier: model?.id ?? "none",
+            modelRevision: model?.version ?? "none",
+            download: download,
+            integrity: integrity.title,
+            load: loadText,
+            readiness: readiness,
+            errorCategory: category?.title,
+            errorCode: failure?.code
+        )
+    }
 }

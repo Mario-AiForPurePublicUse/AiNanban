@@ -193,6 +193,8 @@ private struct FinishSummary: View {
         case .failed: "Needs attention. Open Settings → Local Intelligence."
         case .unsupported: "Not available on this iPhone"
         case .needsConfirmation, .checking: "Not installed yet"
+        case .runtimeUnavailable: "Not available on this device"
+        case .demonstration: "Simulator demonstration mode"
         }
     }
 
